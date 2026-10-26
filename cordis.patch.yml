@@ -1,0 +1,7 @@
+# Profile patch for @local/dsh-runstat.
+# One Host plugin row; the browser half is delivered by the package's
+# `dsh.client` declaration and does not need its own row.
+- insert:
+    - id: runstat
+      name: '@local/dsh-runstat'
+      config: {}

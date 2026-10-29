@@ -35,7 +35,6 @@ import { DIGEST_CHAR_LIMIT, buildDigest, digestSections } from './lib/digest.js'
 import { analysisKey, readAnalysis, runAnalysis, writeAnalysis, writeDigestPreview } from './lib/analysis.js';
 import {
   buildReport,
-  renderReportText,
   formatDuration,
   formatCount,
   DEFAULT_THRESHOLDS,
@@ -68,8 +67,8 @@ const Config = defineConfig({
   trackSubagents: { type: 'boolean', default: true },
   // Keep per-skill script fingerprints (hashes only) across runs for rule 12.
   history: { type: 'boolean', default: true },
-  // 云端分析须由用户显式开启：摘要可能包含命令和待办中的敏感内容。
-  includeModelAssist: { type: 'boolean', default: false },
+  // 优化建议默认交给当前模型判断；处理敏感任务时可设为 false，只保留本地规则。
+  includeModelAssist: { type: 'boolean', default: true },
   reportLanguage: { type: 'string', default: 'zh', enum: ['zh', 'en'] },
 });
 
@@ -104,7 +103,7 @@ function resolveConfig(config) {
     maxSteps: integer('maxSteps', 200, 1, 1000),
     trackSubagents: source.trackSubagents !== false,
     history: source.history !== false,
-    includeModelAssist: source.includeModelAssist === true,
+    includeModelAssist: source.includeModelAssist !== false,
     reportLanguage: source.reportLanguage === 'en' ? 'en' : 'zh',
     thresholds: {
       slowModelMs: number('slowModelMs', DEFAULT_THRESHOLDS.slowModelMs, 0),
@@ -178,6 +177,38 @@ export function stepsOf(task) {
 }
 
 /**
+ * Each turn's number and the opening of the user's request, for the digest.
+ *
+ * @param {object} task - the folded task.
+ * @returns {{ turn: number, prompt: string | null }[]} turns.
+ */
+function turnsOf(task) {
+  const turns = Array.isArray(task?.log?.turns) ? task.log.turns : [];
+  return turns.map((turn) => ({ turn: turn.turn, prompt: turn.prompt ?? null }));
+}
+
+/**
+ * `/runstat done` 的一句话回执：生成了什么、去哪里看。
+ *
+ * @param {object} report - the built report.
+ * @returns {string} the receipt.
+ */
+function doneReceipt(report) {
+  const counts = (report.suggestionsByPriority ?? [])
+    .filter((group) => group.priority != null)
+    .map((group) => `${group.priority} ${group.items.length}`)
+    .join(' · ');
+  const assist = report.assist;
+  const source =
+    assist == null
+      ? '本地规则'
+      : assist.ok === true
+        ? `模型分析（${formatDuration(assist.ms ?? 0)}）`
+        : `本地规则（模型分析未完成：${assist.error ?? '原因未知'}）`;
+  return `已生成优化建议：${counts === '' ? '没有需要改的' : counts}，来源：${source}。点开输入框下方的运行状态查看详情。`;
+}
+
+/**
  * The skill this task ran (if one was recognised) and the key that identifies
  * this run in the cross-run fingerprint history.
  *
@@ -248,7 +279,7 @@ function apply(ctx, config) {
   ctx.commands.register({
     definitionId: '@local/dsh-runstat',
     name: COMMAND_NAME,
-    description: '查看执行状态；用 /runstat done 确认任务完成并生成复盘（云端分析需显式开启）',
+    description: '查看执行状态；用 /runstat done 确认任务完成，并让当前模型分析出优化建议',
     input: {
       hint: '[status|digest|done [备注]]',
       attachments: false,
@@ -292,7 +323,7 @@ async function handleRunstatCommand(ctx, invocation, resolved) {
   if (verb !== 'done' && verb !== 'confirm') {
     return {
       kind: 'error',
-      text: `未知参数「${verb}」。用法：/runstat status 查看实时状态；/runstat digest 预览将要发送给云端的摘要；/runstat done [备注] 确认任务完成并生成复盘。`,
+      text: `未知参数「${verb}」。用法：/runstat status 查看实时状态；/runstat digest 预览将要发给模型的摘要；/runstat done [备注] 确认任务完成并生成复盘。`,
     };
   }
 
@@ -331,7 +362,7 @@ async function handleRunstatCommand(ctx, invocation, resolved) {
     history,
   });
 
-  // 云端深度分析：先在本地把事实组装成摘要（有 24,000 字硬上限），再让当前模型
+  // 云端深度分析：先在本地把事实组装成摘要（有 40,000 字硬上限），再让当前模型
   // 只做归因与改法。分析自身的耗时与 Token 记在 assist 里、由报告单列，不进被分析
   // 任务的统计，也不会再次触发复盘。
   let assist = null;
@@ -341,6 +372,7 @@ async function handleRunstatCommand(ctx, invocation, resolved) {
       calls: task.calls ?? [],
       steps: stepsOf(task),
       todos: task.todos ?? null,
+      turns: turnsOf(task),
       skillName: identity.skill,
     });
     assist = await runAnalysis({
@@ -348,7 +380,6 @@ async function handleRunstatCommand(ctx, invocation, resolved) {
       session,
       digest,
       skillName: identity.skill,
-      caveats: baseReport.caveats,
       signal: invocation.signal,
     });
     // 落盘后立即作废面板的报告缓存：投影会在 `command/done` 之后重建，那时它要
@@ -372,7 +403,8 @@ async function handleRunstatCommand(ctx, invocation, resolved) {
 
   if (resolved.history !== false) recordRun(identity.skill, identity.runKey, identity.fps, endTime);
 
-  return { kind: 'success', text: renderReportText(report) };
+  // 复盘内容全部在面板里看，对话里只留一句回执，不再贴长文本。
+  return { kind: 'success', text: doneReceipt(report) };
 }
 
 /**
@@ -403,17 +435,18 @@ function renderDigestPreview(state, resolved) {
     calls: task.calls ?? [],
     steps: stepsOf(task),
     todos: task.todos ?? null,
+    turns: turnsOf(task),
     skillName: identity.skill,
   });
   const path = writeDigestPreview(digest.text);
   const lines = [
-    `云端深度分析收到的是本地组装的摘要：共 ${formatCount(digest.chars)} 字（上限 ${formatCount(DIGEST_CHAR_LIMIT)} 字）。`,
+    `优化分析发给模型的是本地组装的摘要：共 ${formatCount(digest.chars)} 字（上限 ${formatCount(DIGEST_CHAR_LIMIT)} 字）。`,
     '',
     '分段字数：',
     ...digestSections(digest).map((section) => `- ${section.key}：${formatCount(section.chars)} 字`),
     '',
     digest.trimmed.length === 0 ? '没有因为超限而裁剪。' : `已按上限去掉：${digest.trimmed.join('、')}。`,
-    '摘要不含原始日志、用户消息原文、文件内容与完整工具输出；路径已压成短名（保留文件名）。',
+    '摘要包含每轮用户要求的开头（80 字以内）、逐步的命令与调用说明和结果摘要；不含模型思考与回复正文、文件内容与完整工具输出。',
     path === null ? '（摘要全文写盘失败，未能留下副本。）' : `摘要全文已写入：${path}`,
   ];
   return lines.join('\n');

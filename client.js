@@ -41,16 +41,18 @@ window.__ModuleLoader__.load({
       short_tool: '执行',
       short_thinking: '思考',
       short_replying: '输出回复',
-      short_calling: '规划工具',
+      short_calling: '准备调用',
       short_first_byte: '等首包',
       short_stall: '流停顿',
-      short_tools: '并行执行',
+      short_tools: '并行',
       short_approval: '等待审批',
       short_question: '等待回答',
       short_retry: '重试中',
       summary: '摘要',
       no_change: '（无需改动）',
-      short_confirmed: '已完成',
+      short_confirmed: '已复盘',
+      short_waiting_user: '等你继续',
+      short_analysing: '正在分析优化点…',
       waiting_model: '等待模型返回',
       running_tool: '正在执行工具',
       running_tools: '并行执行工具',
@@ -96,7 +98,6 @@ window.__ModuleLoader__.load({
       progress_all_done: '全部完成',
       progress_items: '项',
       progress_note: '估算只用已观测到的耗时，不含模型下一步的决定与网络排队；单个工具长时间阻塞时误差可以很大（实测有 2.4 小时的长尾），所以这里不给完成度百分比。',
-      skill_runs: '技能执行小结',
       copied: '已复制',
       copy_failed: '复制失败，请手动选择',
       busy_tool: '工具忙碌（并行去重）',
@@ -120,16 +121,18 @@ window.__ModuleLoader__.load({
       short_tool: 'Running',
       short_thinking: 'Thinking',
       short_replying: 'Replying',
-      short_calling: 'Writing tool calls',
+      short_calling: 'Preparing calls',
       short_first_byte: 'Awaiting first byte',
       short_stall: 'Stalled',
-      short_tools: 'Running in parallel',
+      short_tools: 'Parallel',
       short_approval: 'Awaiting approval',
       short_question: 'Awaiting answer',
       short_retry: 'Retrying',
       summary: 'Summary',
       no_change: ' (no change needed)',
-      short_confirmed: 'Done',
+      short_confirmed: 'Reviewed',
+      short_waiting_user: 'Your turn',
+      short_analysing: 'Analysing…',
       waiting_model: 'Waiting for the model',
       running_tool: 'Running a tool',
       running_tools: 'Running tools in parallel',
@@ -176,7 +179,6 @@ window.__ModuleLoader__.load({
       progress_all_done: 'all done',
       progress_items: 'items',
       progress_note: 'Estimates use observed durations only: the model\'s next decision and network queueing are not predictable, and one blocked tool can throw them off by orders of magnitude. DSH has no incremental progress, so no completion percentage is shown.',
-      skill_runs: 'Skill runs',
       busy_tool: 'Tools busy (parallel-deduplicated)',
       sum_tool: 'Tools summed (with overlap)',
       model_time: 'Model',
@@ -590,12 +592,29 @@ button.rs-pill:hover,button.rs-pill[aria-expanded=true]{background:var(--dsw-ali
 .rs-seg-object{min-width:0;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dsw-alias-label-secondary)}
 .rs-seg-progress{flex:none}
 .rs-seg-timer{flex:none;min-width:3.2em;text-align:right;font-variant-numeric:tabular-nums}
-.rs-dot{flex:none;width:8px;height:8px;border-radius:50%}
-.rs-panel{z-index:1100;box-sizing:border-box;border-radius:var(--dsw-radius-lg);background:var(--dsw-specific-menu);width:min(640px,100vw - 24px);max-height:min(72vh,700px);display:flex;flex-direction:column;overflow:hidden;backdrop-filter:var(--dsw-menu-backdrop-filter);--dsw-elevation-stroke-color:var(--dsw-alias-border-l1);box-shadow:var(--dsw-elevation-prominent);color:var(--dsw-alias-label-secondary);cursor:default;border:0;font-size:12px;line-height:18px;position:fixed}
-.rs-panel-head{flex:none;padding:16px 16px 0}
-.rs-panel-body{flex:1 1 auto;min-height:0;overflow-y:auto;padding:0 16px 16px}
-.rs-title{color:var(--dsw-alias-label-primary);justify-content:space-between;gap:16px;margin-bottom:8px;font-weight:500;display:flex}
-.rs-title-rule{border-top:.5px solid var(--dsw-alias-border-l2);margin-bottom:10px}
+.rs-seg-note{flex:none;color:var(--dsw-alias-label-tertiary)}
+.rs-panel{z-index:1100;box-sizing:border-box;border-radius:var(--dsw-radius-lg);background:color-mix(in srgb,var(--dsw-specific-menu) 80%,transparent);width:min(640px,100vw - 24px);max-height:min(86vh,1200px);display:flex;flex-direction:column;overflow:hidden;backdrop-filter:blur(18px) saturate(1.3);-webkit-backdrop-filter:blur(18px) saturate(1.3);--dsw-elevation-stroke-color:var(--dsw-alias-border-l1);box-shadow:var(--dsw-elevation-prominent);color:var(--dsw-alias-label-secondary);cursor:default;border:.5px solid var(--dsw-alias-border-l2);font-size:12px;line-height:18px;position:fixed}
+.rs-panel-head{flex:none;padding:12px 16px 10px;border-bottom:.5px solid var(--dsw-alias-border-l2)}
+.rs-panel-body{flex:1 1 auto;min-height:0;overflow-y:auto;padding:12px 16px 16px;display:flex;flex-direction:column;gap:12px}
+.rs-title{color:var(--dsw-alias-label-primary);justify-content:space-between;align-items:baseline;gap:16px;font-weight:500;display:flex}
+.rs-nav{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.rs-nav-chip{appearance:none;font:inherit;font-size:11px;line-height:18px;padding:0 8px;border-radius:999px;border:.5px solid var(--dsw-alias-border-l2);background:rgba(127,127,127,.08);color:var(--dsw-alias-label-secondary);cursor:pointer}
+.rs-nav-chip:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
+.rs-section{flex:none;border:.5px solid var(--dsw-alias-border-l2);border-radius:10px;background:rgba(127,127,127,.05);scroll-margin-top:4px}
+.rs-section-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 12px;border-bottom:.5px solid var(--dsw-alias-border-l2);border-radius:10px 10px 0 0;background:rgba(127,127,127,.07)}
+.rs-section-title{color:var(--dsw-alias-label-primary);font-weight:600;font-size:12px;display:flex;align-items:baseline;gap:8px;min-width:0}
+.rs-section-sub{color:var(--dsw-alias-label-tertiary);font-weight:400;font-size:11px}
+.rs-section-body{padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+.rs-btn{appearance:none;font:inherit;font-size:12px;line-height:18px;padding:1px 10px;border-radius:6px;border:1px solid var(--rs-blue);background:transparent;color:var(--rs-blue);cursor:pointer;white-space:nowrap}
+.rs-btn:hover{background:rgba(76,141,255,.12)}
+.rs-btn[disabled]{opacity:.6;cursor:default}
+.rs-btn-quiet{border-color:var(--dsw-alias-border-l2);color:var(--dsw-alias-label-secondary)}
+.rs-advice-row{display:flex;align-items:baseline;gap:6px;padding:4px 6px;margin:0 -6px;border-radius:6px;cursor:pointer}
+.rs-advice-row:hover{background:var(--dsw-alias-interactive-bg-hover)}
+.rs-advice-title{flex:1 1 auto;min-width:0;color:var(--dsw-alias-label-primary)}
+.rs-chip{flex:none;font-size:11px;line-height:16px;padding:0 6px;border-radius:4px;white-space:nowrap}
+.rs-draft{margin:0;padding:6px 8px;border-radius:6px;background:rgba(127,127,127,.1);font-family:var(--dsw-font-mono,ui-monospace,Menlo,monospace);font-size:11px;line-height:16px;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--dsw-alias-label-primary)}
+.rs-panel{--rs-blue:#4c8dff;--rs-green:#2fbf71;--rs-orange:#f0a020;--rs-red:#f05050}
 `;
 
     /** Inject the dock stylesheet once per page. */
@@ -612,22 +631,6 @@ button.rs-pill:hover,button.rs-pill[aria-expanded=true]{background:var(--dsw-ali
     const S = {
       strong: { color: 'var(--dsw-alias-label-primary)', fontWeight: 500 },
       dim: { color: 'var(--dsw-alias-label-tertiary)' },
-      primaryButton: {
-        border: '1px solid var(--dsw-alias-brand-primary)',
-        background: 'transparent',
-        color: 'var(--dsw-alias-brand-primary)',
-        borderRadius: '6px',
-        padding: '1px 8px',
-        font: 'inherit',
-        cursor: 'pointer',
-      },
-      // The portaled `.rs-panel` supplies the surface, padding and scrolling;
-      // this is only the column layout for the sections inside it.
-      body: {
-        display: 'flex',
-        flexDirection: 'column',
-        gap: '10px',
-      },
       liveLine: {
         color: 'var(--dsw-alias-label-tertiary)',
         marginBottom: '10px',
@@ -651,6 +654,9 @@ button.rs-pill:hover,button.rs-pill[aria-expanded=true]{background:var(--dsw-ali
         display: 'flex',
       },
       barPart: { height: '100%' },
+      legend: { display: 'flex', flexWrap: 'wrap', gap: '4px 14px', color: 'var(--dsw-alias-label-tertiary)', fontSize: '11px', fontVariantNumeric: 'tabular-nums' },
+      legendItem: { display: 'inline-flex', alignItems: 'center', gap: '5px' },
+      legendSwatch: { width: '8px', height: '8px', borderRadius: '2px', flex: 'none' },
       // No cap and no scroller of its own: the panel body is the single scroll
       // layer, so a nested 150px viewport would be exactly the double scrolling
       // this layout removes.
@@ -687,7 +693,6 @@ button.rs-pill:hover,button.rs-pill[aria-expanded=true]{background:var(--dsw-ali
         fontSize: '12px',
         paddingTop: '6px',
       },
-      where: { color: 'var(--dsw-alias-label-secondary)' },
       progress: {
         display: 'flex',
         flexDirection: 'column',
@@ -698,36 +703,16 @@ button.rs-pill:hover,button.rs-pill[aria-expanded=true]{background:var(--dsw-ali
       },
       progressRow: { display: 'flex', gap: '8px', alignItems: 'baseline' },
       progressLabel: { flex: '0 0 auto', minWidth: '2.6em', color: 'var(--dsw-alias-label-tertiary)' },
-      skillRuns: { display: 'flex', flexDirection: 'column', gap: '6px' },
-      sopHeader: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' },
-      sopSection: { marginTop: '6px' },
-      sopItem: { marginTop: '2px' },
-      suggestion: {
-        borderLeft: '2px solid var(--dsw-alias-border-l2)',
-        paddingLeft: '8px',
-        display: 'flex',
-        flexDirection: 'column',
-        gap: '2px',
-      },
       error: { color: 'var(--dsw-alias-state-error-primary)' },
       titleValue: {
         color: 'var(--dsw-alias-label-secondary)',
         fontVariantNumeric: 'tabular-nums',
         fontWeight: 400,
       },
-      actionRow: { marginBottom: '10px' },
       now: { display: 'flex', flexDirection: 'column', gap: '3px', marginBottom: '10px' },
       nowRow: { display: 'flex', gap: '8px', alignItems: 'baseline', minWidth: 0 },
       nowLabel: { flex: '0 0 auto', minWidth: '2.6em', color: 'var(--dsw-alias-label-tertiary)' },
       nowValue: { minWidth: 0, overflowWrap: 'anywhere', color: 'var(--dsw-alias-label-primary)' },
-      equationBox: {
-        display: 'flex',
-        flexDirection: 'column',
-        gap: '6px',
-        padding: '10px 12px',
-        borderRadius: '8px',
-        background: 'var(--dsw-alias-bg-layer-2, rgba(127,127,127,.08))',
-      },
       equationMain: { color: 'var(--dsw-alias-label-primary)', fontWeight: 600, fontSize: '13px', fontVariantNumeric: 'tabular-nums' },
       equationSub: { color: 'var(--dsw-alias-label-secondary)', fontVariantNumeric: 'tabular-nums' },
       cards: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(110px, 1fr))', gap: '6px' },
@@ -735,30 +720,26 @@ button.rs-pill:hover,button.rs-pill[aria-expanded=true]{background:var(--dsw-ali
       cardLabel: { color: 'var(--dsw-alias-label-tertiary)', fontSize: '11px' },
       cardValue: { color: 'var(--dsw-alias-label-primary)', fontWeight: 600, fontSize: '14px', fontVariantNumeric: 'tabular-nums' },
       cardNote: { color: 'var(--dsw-alias-label-tertiary)', fontSize: '11px' },
-      badge: {
-        display: 'inline-block',
-        marginRight: '6px',
-        padding: '0 5px',
-        borderRadius: '4px',
-        fontSize: '11px',
-        border: '1px solid var(--dsw-alias-brand-primary)',
-        color: 'var(--dsw-alias-brand-primary)',
-      },
-      /** 来源标记：只有云端深度分析给出的条目才戴，规则条目不戴（默认即规则）。 */
-      sourceBadge: {
-        display: 'inline-block',
-        marginRight: '6px',
-        padding: '0 5px',
-        borderRadius: '4px',
-        fontSize: '11px',
-        border: '1px dashed var(--dsw-alias-label-tertiary)',
-        color: 'var(--dsw-alias-label-tertiary)',
-      },
-      cloudNote: { marginTop: '6px', color: 'var(--dsw-alias-label-tertiary)', fontSize: '11px', lineHeight: 1.5 },
-      saving: { color: 'var(--dsw-alias-state-success-primary)' },
-      adviceGroup: { display: 'flex', flexDirection: 'column', gap: '8px' },
+      adviceGroup: { display: 'flex', flexDirection: 'column', gap: '2px' },
       log: { display: 'flex', flexDirection: 'column', gap: '10px' },
-      logTurn: { display: 'flex', flexDirection: 'column', gap: '6px', paddingTop: '6px', borderTop: '0.5px solid var(--dsw-alias-border-l2)' },
+      logTurn: { display: 'flex', flexDirection: 'column', gap: '6px', paddingTop: '8px', borderTop: '0.5px solid var(--dsw-alias-border-l2)' },
+      logTurnFirst: { display: 'flex', flexDirection: 'column', gap: '6px' },
+      sourceNote: { color: 'var(--dsw-alias-label-tertiary)', fontSize: '11px', lineHeight: 1.5 },
+      adviceItem: { display: 'flex', flexDirection: 'column' },
+      caret: { flex: 'none', width: '1em', color: 'var(--dsw-alias-label-tertiary)' },
+      priorityChip: {
+        P0: { color: '#fff', background: '#f05050' },
+        P1: { color: '#fff', background: '#f0a020' },
+        P2: { color: 'var(--dsw-alias-label-secondary)', background: 'rgba(127,127,127,.18)' },
+      },
+      categoryChip: { color: '#4c8dff', border: '0.5px solid rgba(76,141,255,.6)' },
+      savingChip: { color: '#2fbf71', background: 'rgba(47,191,113,.12)' },
+      adviceDetail: { display: 'flex', flexDirection: 'column', gap: '4px', margin: '2px 0 6px 18px', paddingLeft: '10px', borderLeft: '2px solid var(--dsw-alias-border-l2)' },
+      detailRow: { display: 'flex', gap: '8px', alignItems: 'baseline', minWidth: 0 },
+      detailLabel: { flex: '0 0 3em', color: 'var(--dsw-alias-label-tertiary)' },
+      detailValue: { flex: '1 1 auto', minWidth: 0, overflowWrap: 'anywhere', color: 'var(--dsw-alias-label-secondary)' },
+      evidenceList: { display: 'flex', flexDirection: 'column', gap: '1px' },
+      detailActions: { display: 'flex', gap: '8px', marginTop: '2px' },
       logTurnHead: { color: 'var(--dsw-alias-label-primary)', fontWeight: 600 },
       logEquation: { color: 'var(--dsw-alias-label-primary)', fontVariantNumeric: 'tabular-nums' },
       logStep: { display: 'flex', flexDirection: 'column', gap: '1px', paddingLeft: '8px', borderLeft: '2px solid var(--dsw-alias-border-l2)' },
@@ -1067,9 +1048,10 @@ button.rs-pill:hover,button.rs-pill[aria-expanded=true]{background:var(--dsw-ali
      * @param {object} input - `{ live, task, stream, now, text }`.
      * @returns {{ icon: string, action: string, object: string, progress: string, timer: string, tone: string }} segments.
      */
-    function pillSegments({ live, task, stream, now, text }) {
+    function pillSegments({ live, task, stream, now, text, report = null, busy = false }) {
       const t = text ?? ((key, fallback) => fallback);
-      const empty = { icon: '●', action: '', object: '', progress: '', timer: '', tone: 'idle' };
+      const empty = { icon: '○', action: '', object: '', progress: '', timer: '', note: '', tone: 'idle' };
+      if (busy) return { ...empty, icon: '◌', action: t('short_analysing', '正在分析优化点…'), tone: 'model' };
       if (task === null || task === undefined || live === undefined || live === null) {
         return { ...empty, action: t('short_idle', '空闲') };
       }
@@ -1078,33 +1060,37 @@ button.rs-pill:hover,button.rs-pill[aria-expanded=true]{background:var(--dsw-ali
       const batch = live.batch != null && BATCH_PHASES.has(phase) && typeof live.batch.total === 'number' ? `${count(live.batch.done)}/${count(live.batch.total)}` : '';
 
       if (phase === 'idle') {
-        return task.confirmed
-          ? { ...empty, icon: '✓', action: t('short_confirmed', '已完成'), tone: 'done' }
-          : { ...empty, action: t('short_idle', '空闲') };
+        if (!task.confirmed) return { ...empty, action: t('short_waiting_user', '等你继续') };
+        // 已复盘：顺带报出各优先级条数，不点开也知道有没有要改的。
+        const counts = adviceCounts(report);
+        return { ...empty, icon: '✓', action: t('short_confirmed', '已复盘'), object: counts, tone: 'done' };
       }
       if (phase === 'approval') {
-        return { icon: '⏸', action: t('short_approval', '等待审批'), object: live.toolDesc ?? live.toolName ?? '', progress: batch, timer: elapsed, tone: 'approval' };
+        return { ...empty, icon: '⏸', action: t('short_approval', '等待审批'), object: live.toolDesc ?? live.toolName ?? '', progress: batch, timer: elapsed, tone: 'approval' };
       }
       if (phase === 'question') {
-        return { icon: '?', action: t('short_question', '等待回答'), object: '', progress: batch, timer: elapsed, tone: 'question' };
+        return { ...empty, icon: '?', action: t('short_question', '等待回答'), progress: batch, timer: elapsed, tone: 'question' };
       }
       if (phase === 'tool') {
         const running = Array.isArray(live.running) ? live.running : [];
-        const object =
-          running.length > 1
-            ? `${running.length} 个：${running.slice(0, 2).map((item) => item.desc ?? item.name).join('、')}`
-            : (live.toolDesc ?? [live.toolName, live.toolShort ?? (live.toolHint == null ? null : clampHint(live.toolHint, 24))].filter((part) => part != null).join(' '));
-        return {
-          icon: '▶',
-          action: running.length > 1 ? t('short_tools', '并行执行') : t('short_tool', '执行'),
-          object,
-          progress: batch,
-          timer: elapsed,
-          tone: 'tool',
-        };
+        if (running.length > 1) {
+          return {
+            ...empty,
+            icon: '▶',
+            action: `${t('short_tools', '并行')} ${running.length} 个`,
+            object: running.slice(0, 2).map((item) => item.desc ?? item.name).join('、'),
+            progress: batch,
+            timer: elapsed,
+            tone: 'tool',
+          };
+        }
+        // 调用说明本身就以动词开头（「运行测试 npm test」），不再前缀「执行」。
+        const desc = live.toolDesc ?? [live.toolName, live.toolShort ?? (live.toolHint == null ? null : clampHint(live.toolHint, 24))].filter((part) => part != null).join(' ');
+        return { ...empty, icon: '▶', action: desc === '' ? t('short_tool', '执行') : '', object: desc, progress: batch, timer: elapsed, tone: 'tool' };
       }
       if (phase === 'retry' && live.retry != null) {
         return {
+          ...empty,
           icon: '↻',
           action: t('short_retry', '重试中'),
           object: live.retry.codeLabel ?? live.retry.code ?? '',
@@ -1119,37 +1105,61 @@ button.rs-pill:hover,button.rs-pill[aria-expanded=true]{background:var(--dsw-ali
         stream != null && stream.attached === true && live.step != null && stream.turn === live.step.turn && stream.step === live.step.step;
       const streaming = sameStep && stream.firstAt !== null && ['thinking', 'replying', 'calling'].includes(stream.phase);
       if (streaming && stream.lastAt !== null && now - stream.lastAt > STALL_MS) {
-        return { icon: '⏸', action: t('short_stall', '流停顿'), object: `${duration(now - stream.lastAt)} 无新数据`, progress: '', timer: elapsed, tone: 'retry' };
+        // 计时段只放一个时间：停了多久。本步总时长在面板里看。
+        return { ...empty, icon: '⏸', action: t('short_stall', '流停顿'), object: '无新数据', timer: duration(now - stream.lastAt), tone: 'retry' };
       }
       if (streaming && stream.phase === 'thinking') {
-        return { icon: '◐', action: t('short_thinking', '思考'), object: `${kchars(stream.reasoningChars)} 字`, progress: '', timer: elapsed, tone: 'model' };
+        return { ...empty, icon: '◐', action: t('short_thinking', '思考'), object: `${kchars(stream.reasoningChars)} 字`, timer: elapsed, tone: 'model' };
       }
       if (streaming && stream.phase === 'replying') {
-        return { icon: '✎', action: t('short_replying', '输出回复'), object: `${kchars(stream.textChars)} 字`, progress: '', timer: elapsed, tone: 'model' };
+        return { ...empty, icon: '✎', action: t('short_replying', '输出回复'), object: `${kchars(stream.textChars)} 字`, timer: elapsed, tone: 'model' };
       }
       if (streaming && stream.phase === 'calling') {
-        return { icon: '⚙', action: t('short_calling', '规划工具'), object: toolsSummary(stream.tools), progress: '', timer: elapsed, tone: 'model' };
+        return { ...empty, icon: '⚙', action: t('short_calling', '准备调用'), object: toolsSummary(stream.tools), timer: elapsed, tone: 'model' };
       }
-      const avg = live.ttftAvgMs == null ? '' : `平均 ${duration(live.ttftAvgMs)}`;
       return {
+        ...empty,
         icon: '⇡',
         action: sameStep ? t('short_first_byte', '等首包') : t('short_model', '等待模型'),
-        object: avg,
-        progress: '',
         timer: elapsed,
+        // 平均值放在计时后面的括号里，避免两个时间并排分不清。
+        note: live.ttftAvgMs == null ? '' : `（平均 ${duration(live.ttftAvgMs)}）`,
         tone: 'model',
       };
     }
 
-    /** Pill tone -> theme token. */
+    /**
+     * "P0×3 P1×1": the advice counts by priority, for the pill and the nav.
+     *
+     * @param {object | null | undefined} report - the view's report.
+     * @returns {string} the counts, or '' when there is no advice.
+     */
+    function adviceCounts(report) {
+      const groups = Array.isArray(report?.suggestionsByPriority) ? report.suggestionsByPriority : [];
+      return groups
+        .filter((group) => group.priority != null && group.items.length > 0)
+        .map((group) => `${group.priority}×${group.items.length}`)
+        .join(' ');
+    }
+
+    /**
+     * Fixed palette for the three time buckets and the pill's state icon.
+     *
+     * Not theme tokens on purpose: in the dark theme `--dsw-alias-brand-primary`
+     * resolves to near-white, which made the time bar one solid white strip with
+     * no visible parts.
+     */
+    const COLOR = { model: '#4c8dff', tool: '#2fbf71', wait: '#f0a020', error: '#f05050' };
+
+    /** Pill tone -> icon colour. */
     const TONE_TOKEN = {
-      idle: 'var(--dsw-alias-state-idle-primary)',
-      done: 'var(--dsw-alias-state-success-primary)',
-      model: 'var(--dsw-alias-brand-primary)',
-      tool: 'var(--dsw-alias-state-success-primary)',
-      retry: 'var(--dsw-alias-state-warn-primary)',
-      approval: 'var(--dsw-alias-state-warn-primary)',
-      question: 'var(--dsw-alias-state-warn-primary)',
+      idle: 'var(--dsw-alias-label-tertiary)',
+      done: COLOR.tool,
+      model: COLOR.model,
+      tool: COLOR.tool,
+      retry: COLOR.wait,
+      approval: COLOR.wait,
+      question: COLOR.wait,
     };
 
     /* ------------------------------------------------------------------ */
@@ -1190,14 +1200,28 @@ button.rs-pill:hover,button.rs-pill[aria-expanded=true]{background:var(--dsw-ali
      * @returns {object} a three-part bar.
      */
     function EquationBar({ parts }) {
-      return h(TimeBar, {
-        total: parts.totalMs,
-        parts: [
-          { value: parts.modelMs, color: 'var(--dsw-alias-brand-primary)', title: '模型' },
-          { value: parts.toolMs, color: 'var(--dsw-alias-state-success-primary)', title: '工具' },
-          { value: parts.waitMs, color: 'var(--dsw-alias-state-warn-primary)', title: '审批等待' },
-        ],
-      });
+      const items = [
+        { value: parts.modelMs, color: COLOR.model, title: '模型' },
+        { value: parts.toolMs, color: COLOR.tool, title: '工具' },
+        { value: parts.waitMs, color: COLOR.wait, title: '审批等待' },
+      ];
+      return h(
+        React.Fragment,
+        null,
+        h(TimeBar, { total: parts.totalMs, parts: items }),
+        h(
+          'div',
+          { style: S.legend },
+          items.map((item) =>
+            h(
+              'span',
+              { key: item.title, style: S.legendItem },
+              h('span', { style: { ...S.legendSwatch, background: item.color } }),
+              `${item.title} ${duration(item.value)}`,
+            ),
+          ),
+        ),
+      );
     }
 
     /**
@@ -1227,38 +1251,71 @@ button.rs-pill:hover,button.rs-pill[aria-expanded=true]{background:var(--dsw-ali
     }
 
     /**
-     * @param {object | null | undefined} saving - `{ ms, tokens, basis }`.
-     * @returns {string | null} the saving line.
-     */
-    /**
-     * 云端分析的一行说明：花了多少、发出去了什么。
+     * "02:31": wall-clock time of day.
      *
-     * 放在建议区底部，不折叠。措辞留在客户端，和「预计可省」一样 ——
-     * 宿主只负责给出结构化事实（`report.assist`）。
-     *
-     * @param {object | null} assist - `report.assist`.
-     * @returns {string | null} the line, or null when no analysis was involved.
+     * @param {number} ms - epoch ms.
+     * @returns {string} HH:MM.
      */
-    function cloudNoteText(assist) {
-      if (assist == null) return null;
-      if (assist.ok === false) return `云端深度分析未执行，只显示本地规则建议：${assist.error ?? '原因未知'}`;
-      const items = Array.isArray(assist.suggestions) ? assist.suggestions.length : 0;
-      const parts = [items === 0 ? '没有给出可用条目' : `${count(items)} 条建议`];
-      if (typeof assist.dropped === 'number' && assist.dropped > 0) parts.push(`丢弃 ${count(assist.dropped)} 条`);
-      if (typeof assist.ms === 'number' && assist.ms > 0) parts.push(`耗时 ${duration(assist.ms)}`);
-      parts.push(assist.usageMissing === true ? '用量未知' : `Token ${count(assist.tokensTotal ?? 0)}`);
-      const head = `云端深度分析（${assist.model ?? '当前模型'}）：${parts.join(' · ')}（不计入本任务）`;
-      if (typeof assist.digestChars !== 'number' || assist.digestChars <= 0) return head;
-      const trimmed = Array.isArray(assist.trimmed) && assist.trimmed.length > 0 ? `，已去掉 ${assist.trimmed.join('、')}` : '';
-      return `${head} · 发上去的是本地摘要 ${count(assist.digestChars)} 字（不含用户原文与文件内容）${trimmed}`;
+    function clock(ms) {
+      const date = new Date(ms);
+      return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
     }
 
-    function savingText(saving) {
+    /**
+     * 建议区标题下的一行：建议是谁给的、花了多少、什么时候生成的。
+     *
+     * 措辞留在客户端，宿主只给结构化事实（`report.assist`）。
+     *
+     * @param {object} report - the view's report.
+     * @returns {string} the line.
+     */
+    function sourceNoteText(report) {
+      const assist = report?.assist ?? null;
+      const at = assist?.at ?? report?.scope?.confirmedAt ?? null;
+      const when = typeof at === 'number' ? `生成于 ${clock(at)}` : null;
+      if (assist == null) return ['本地规则判断（未开启模型分析）', when].filter(Boolean).join(' · ');
+      if (assist.ok === false) return `模型分析未完成，下面是本地规则的判断。原因：${assist.error ?? '未知'}`;
+      const parts = [`由 ${assist.model ?? '当前模型'} 分析`];
+      if (typeof assist.ms === 'number' && assist.ms > 0) parts.push(`耗时 ${duration(assist.ms)}`);
+      parts.push(assist.usageMissing === true ? '用量未知' : `Token ${count(assist.tokensTotal ?? 0)}（不计入本任务）`);
+      if (typeof assist.digestChars === 'number' && assist.digestChars > 0) parts.push(`发送日志摘要 ${count(assist.digestChars)} 字`);
+      if (typeof assist.dropped === 'number' && assist.dropped > 0) parts.push(`丢弃不合格条目 ${count(assist.dropped)} 条`);
+      if (when !== null) parts.push(when);
+      return parts.join(' · ');
+    }
+
+    /**
+     * "省 2m31s · 25k Token": the saving as a compact chip; the basis goes to the tooltip.
+     *
+     * @param {object | null | undefined} saving - `{ ms, tokens, basis }`.
+     * @returns {string | null} the chip text.
+     */
+    function savingChip(saving) {
       if (saving == null) return null;
       const parts = [];
-      if (typeof saving.ms === 'number' && saving.ms > 0) parts.push(`约 ${duration(saving.ms)}`);
-      if (typeof saving.tokens === 'number' && saving.tokens > 0) parts.push(`约 ${count(saving.tokens)} Token`);
-      return parts.length === 0 ? null : parts.join('、');
+      if (typeof saving.ms === 'number' && saving.ms > 0) parts.push(duration(saving.ms));
+      if (typeof saving.tokens === 'number' && saving.tokens > 0) parts.push(`${ktok(saving.tokens)} Token`);
+      return parts.length === 0 ? null : `省 ${parts.join(' · ')}`;
+    }
+
+    /**
+     * 「复制为修改指令」的正文：一段可以直接发给 Agent 的话。
+     *
+     * @param {object} suggestion - the suggestion.
+     * @returns {string} the instruction.
+     */
+    function instructionText(suggestion) {
+      const lines = [
+        '请按下面这条优化建议修改对应的技能或流程（先确认位置，再动手）：',
+        `【${[suggestion.priority, suggestion.category].filter(Boolean).join(' · ')}】${suggestion.title}`,
+      ];
+      if (suggestion.where) lines.push(`位置：${suggestion.where}`);
+      const evidence = Array.isArray(suggestion.evidence) ? suggestion.evidence : [];
+      if (evidence.length > 0) lines.push('依据：', ...evidence.map((item) => `- ${item}`));
+      lines.push(`改法：${suggestion.action}`);
+      if (suggestion.draft) lines.push('改动草稿：', suggestion.draft);
+      if (suggestion.needsVerification) lines.push(`需要先确认：${suggestion.needsVerification}`);
+      return lines.join('\n');
     }
 
     /* ------------------------------------------------------------------ */
@@ -1280,11 +1337,13 @@ button.rs-pill:hover,button.rs-pill[aria-expanded=true]{background:var(--dsw-ali
       const anchorRef = React.useRef(null);
       const panelRef = React.useRef(null);
       const bodyRef = React.useRef(null);
-      // Keep these after the four primitives above: hook order must stay stable,
-      // and the structural tests seed `useState` positionally.
-      const [adviceOpen, setAdviceOpen] = React.useState(true);
-      const [logOpen, setLogOpen] = React.useState(false);
+      // Keep these after the four primitives above: hook order must stay stable.
+      const [expanded, setExpanded] = React.useState(() => new Set());
+      const [logOpen, setLogOpen] = React.useState(true);
       const [panelBox, setPanelBox] = React.useState(null);
+      const [hintsOpen, setHintsOpen] = React.useState(false);
+      const [copiedId, setCopiedId] = React.useState(null);
+      const sectionRefs = React.useRef({});
       const stream = typeof useLiveStream === 'function' ? (useLiveStream((value) => value) ?? STREAM_IDLE) : STREAM_IDLE;
 
       React.useLayoutEffect(() => {
@@ -1333,28 +1392,56 @@ button.rs-pill:hover,button.rs-pill[aria-expanded=true]{background:var(--dsw-ali
       if (view === undefined || view === null) return null;
 
       const text = (key, fallback) => label(t, key, fallback);
+      const report = view.report ?? null;
       const taskElapsed = task === null ? 0 : (task.confirmed ? task.endTime : now) - task.startTime;
       const sinceActivity = Math.max(0, now - (live.sinceActivityAt ?? now));
-      const segments = pillSegments({ live, task, stream, now, text });
+      const segments = pillSegments({ live, task, stream, now, text, report, busy });
 
-      const onConfirm = async () => {
+      const onGenerate = async () => {
         setBusy(true);
         setError(null);
         try {
           const result = await onCommand(`${COMMAND} done`);
           if (result !== null) setError(result);
+          setExpanded(new Set());
         } catch (cause) {
           setError(`${text('command_failed', '命令执行失败')}：${cause instanceof Error ? cause.message : String(cause)}`);
         } finally {
           setBusy(false);
         }
       };
+      const onToggleItem = (id) =>
+        setExpanded((previous) => {
+          const next = new Set(previous);
+          if (next.has(id)) next.delete(id);
+          else next.add(id);
+          return next;
+        });
+      const onCopy = async (id, suggestion) => {
+        try {
+          await navigator.clipboard.writeText(instructionText(suggestion));
+          setCopiedId(id);
+        } catch {
+          setCopiedId(`failed:${id}`);
+        }
+      };
+      const jumpTo = (id) => sectionRefs.current[id]?.scrollIntoView?.({ block: 'start', behavior: 'smooth' });
 
-      const pillLabel = [segments.action, segments.object, segments.progress, segments.timer].filter((part) => part !== '').join(' ');
+      const pillLabel = [segments.action, segments.object, segments.progress, segments.timer, segments.note].filter((part) => part !== '').join(' ');
       const ariaLabel =
         task === null
           ? text('idle', '空闲')
           : `${pillLabel} · ${text('steps', '步骤')} ${count(task.steps)} · ${text('tools', '工具')} ${count(task.tools.calls)}`;
+
+      const turns = Array.isArray(view.log?.turns) ? view.log.turns : [];
+      const stepTotal = turns.reduce((total, turn) => total + (turn.stepCount ?? turn.steps.length), 0);
+      const counts = adviceCounts(report);
+      const nav = [
+        { id: 'status', label: '当前状态' },
+        { id: 'time', label: '耗时与用量' },
+        { id: 'advice', label: counts === '' ? '优化建议' : `优化建议 ${counts}` },
+        { id: 'log', label: `过程日志 ${stepTotal} 步` },
+      ];
 
       return h(
         'span',
@@ -1369,15 +1456,16 @@ button.rs-pill:hover,button.rs-pill[aria-expanded=true]{background:var(--dsw-ali
             'aria-label': ariaLabel,
             onClick: () => setOpen((value) => !value),
           },
-          h('span', { className: 'rs-dot', style: { background: TONE_TOKEN[segments.tone] ?? TONE_TOKEN.idle } }),
           h(
             'span',
             { className: 'rs-label' },
-            h('span', { className: 'rs-seg-icon', 'aria-hidden': true }, segments.icon),
-            h('span', { className: 'rs-seg-action' }, segments.action),
+            // 状态只用一个带颜色的图标表达，不再另加圆点。
+            h('span', { className: 'rs-seg-icon', 'aria-hidden': true, style: { color: TONE_TOKEN[segments.tone] ?? TONE_TOKEN.idle } }, segments.icon),
+            segments.action === '' ? null : h('span', { className: 'rs-seg-action' }, segments.action),
             segments.object === '' ? null : h('span', { className: 'rs-seg-object' }, segments.object),
             segments.progress === '' ? null : h('span', { className: 'rs-seg-progress' }, segments.progress),
             segments.timer === '' ? null : h('span', { className: 'rs-seg-timer' }, segments.timer),
+            segments.note === '' ? null : h('span', { className: 'rs-seg-note' }, segments.note),
           ),
         ),
         open
@@ -1399,22 +1487,21 @@ button.rs-pill:hover,button.rs-pill[aria-expanded=true]{background:var(--dsw-ali
                     'div',
                     { className: 'rs-title' },
                     h('span', null, text('title', '运行状态')),
-                    task === null ? null : h('span', { style: S.titleValue, title: '从任务开始到现在的实际经过时间' }, `已过 ${duration(taskElapsed)}`),
+                    task === null
+                      ? null
+                      : h(
+                          'span',
+                          { style: S.titleValue, title: '从任务开始到现在实际过去的时间，包含你没有操作的空闲时间' },
+                          `实际经过 ${duration(taskElapsed)}（含空闲）`,
+                        ),
                   ),
-                  h('div', { className: 'rs-title-rule', 'aria-hidden': true }),
-                  task === null ? null : h(NowBlock, { view, live, stream, now, segments, sinceActivity, active }),
                   task === null
                     ? null
                     : h(
                         'div',
-                        { style: S.actionRow },
-                        h(
-                          'button',
-                          { type: 'button', style: S.primaryButton, disabled: busy, onClick: onConfirm },
-                          busy ? text('confirming', '生成中…') : text('confirm_done', '生成优化建议'),
-                        ),
+                        { className: 'rs-nav', role: 'navigation' },
+                        nav.map((item) => h('button', { key: item.id, type: 'button', className: 'rs-nav-chip', onClick: () => jumpTo(item.id) }, item.label)),
                       ),
-                  error !== null ? h('div', { style: S.error }, error) : null,
                 ),
                 h(
                   'div',
@@ -1423,12 +1510,25 @@ button.rs-pill:hover,button.rs-pill[aria-expanded=true]{background:var(--dsw-ali
                     view,
                     task,
                     live,
+                    stream,
                     now,
                     text,
-                    adviceOpen,
-                    onToggleAdvice: () => setAdviceOpen((value) => !value),
+                    segments,
+                    sinceActivity,
+                    active,
+                    report,
+                    busy,
+                    error,
+                    onGenerate,
+                    expanded,
+                    onToggleItem,
+                    hintsOpen,
+                    onToggleHints: () => setHintsOpen((value) => !value),
+                    onCopy,
+                    copiedId,
                     logOpen,
                     onToggleLog: () => setLogOpen((value) => !value),
+                    refs: sectionRefs,
                   }),
                 ),
               ),
@@ -1439,10 +1539,36 @@ button.rs-pill:hover,button.rs-pill[aria-expanded=true]{background:var(--dsw-ali
     }
 
     /**
+     * One bordered panel section with a title bar.
+     *
+     * @param {object} props - `{ id, title, sub, extra, refs }` plus children.
+     * @returns {object} the section.
+     */
+    function Section({ id, title, sub, extra, refs, children }) {
+      return h(
+        'section',
+        {
+          className: 'rs-section',
+          'data-section': id,
+          ref: (element) => {
+            if (refs !== undefined) refs.current[id] = element;
+          },
+        },
+        h(
+          'div',
+          { className: 'rs-section-head' },
+          h('div', { className: 'rs-section-title' }, h('span', null, title), sub ? h('span', { className: 'rs-section-sub' }, sub) : null),
+          extra ?? null,
+        ),
+        h('div', { className: 'rs-section-body' }, children),
+      );
+    }
+
+    /**
      * "现在": what is being worked on, at three levels — the plan item, this
      * step, and the call or model output in progress.
      */
-    function NowBlock({ view, live, stream, now, segments, sinceActivity, active }) {
+    function NowBlock({ view, task, live, stream, now, segments, sinceActivity, active }) {
       const rows = [];
       const todos = live.todos ?? null;
       if (todos !== null && typeof todos.total === 'number') {
@@ -1454,14 +1580,15 @@ button.rs-pill:hover,button.rs-pill[aria-expanded=true]{background:var(--dsw-ali
       const lastTurn = turns[turns.length - 1];
       const lastStep = lastTurn?.steps?.[lastTurn.steps.length - 1];
       const where = live.step ?? (lastStep === undefined ? null : { turn: lastTurn.turn, step: lastStep.step });
-      if (where !== null) {
+      // 任务已经确认完成时，「本步」没有意义。
+      if (where !== null && (active || !task.confirmed)) {
         const batch = live.batch != null && typeof live.batch.total === 'number' ? live.batch : null;
         const planned = Array.isArray(batch?.remaining) ? batch.remaining : [];
         const stepCalls = lastStep !== undefined && lastTurn.turn === where.turn && lastStep.step === where.step ? lastStep.calls : [];
         const summary = stepSummary([...stepCalls, ...planned.filter((item) => !stepCalls.some((call) => call.callId === item.id)).map((item) => ({ desc: item.desc, tool: item.name }))]);
         rows.push({
           key: 'step',
-          label: '本步',
+          label: active ? '本步' : '最后一步',
           value: [`第 ${where.turn} 轮第 ${where.step} 步`, summary || null, batch === null ? null : `${dots(batch.done, batch.total)} ${batch.done}/${batch.total}`]
             .filter(Boolean)
             .join(' · '),
@@ -1469,7 +1596,9 @@ button.rs-pill:hover,button.rs-pill[aria-expanded=true]{background:var(--dsw-ali
       }
 
       if (active) {
-        let doing = `${segments.icon} ${segments.action}${segments.object === '' ? '' : ` ${segments.object}`}${segments.timer === '' ? '' : ` · ${segments.timer}`}`;
+        let doing = [segments.icon, segments.action, segments.object].filter((part) => part !== '').join(' ');
+        if (segments.timer !== '') doing += ` · ${segments.timer}`;
+        if (segments.note !== '') doing += ` ${segments.note}`;
         const sameStep = stream?.attached === true && live.step != null && stream.turn === live.step.turn && stream.step === live.step.step;
         if (live.phase === 'model' && sameStep && stream.tail !== '' && (stream.phase === 'thinking' || stream.phase === 'replying')) {
           doing += ` 「…${stream.tail}」`;
@@ -1494,8 +1623,12 @@ button.rs-pill:hover,button.rs-pill[aria-expanded=true]{background:var(--dsw-ali
           });
         }
         if (sinceActivity > 60_000) rows.push({ key: 'quiet', label: '提示', value: `已 ${duration(sinceActivity)} 未收到新事件` });
-      } else if (live.detail) {
-        rows.push({ key: 'doing', label: '状态', value: live.detail });
+      } else {
+        rows.push({
+          key: 'doing',
+          label: '状态',
+          value: task.confirmed ? '任务已完成，优化建议见下方' : '本轮已结束：可以继续追问；任务做完了就点「生成优化建议」',
+        });
       }
 
       return h(
@@ -1508,89 +1641,126 @@ button.rs-pill:hover,button.rs-pill[aria-expanded=true]{background:var(--dsw-ali
     }
 
     /**
-     * One suggestion: title (with its rule and priority), where, evidence,
-     * the change to make, the estimated saving and what still needs checking.
+     * One suggestion: a one-line head (priority, category, title, saving) that
+     * expands into where / evidence / the change / a draft / what to check.
      */
-    function Suggestion({ suggestion, text }) {
-      const saving = savingText(suggestion.saving);
+    function Suggestion({ suggestion, open, onToggle, onCopy, copied }) {
+      const chip = savingChip(suggestion.saving);
+      const evidence = Array.isArray(suggestion.evidence) ? suggestion.evidence : [];
+      const row = (caption, value) => h('div', { style: S.detailRow }, h('span', { style: S.detailLabel }, caption), h('span', { style: S.detailValue }, value));
       return h(
         'div',
-        { style: S.suggestion },
+        { style: S.adviceItem },
         h(
           'div',
-          { style: S.strong },
-          suggestion.priority === undefined ? null : h('span', { style: S.badge }, suggestion.priority),
-          // 只有云端深度分析给出的条目戴来源标记：规则条目是默认，不必每行都写。
-          suggestion.source === 'model'
-            ? h('span', { className: 'rs-source-model', style: S.sourceBadge, title: '由云端模型基于本地组装的摘要给出，依据见下' }, text('model', '模型'))
-            : null,
-          suggestion.title,
-        ),
-        typeof suggestion.where === 'string' && suggestion.where.length > 0 ? h('div', { style: S.where }, `位置：${suggestion.where}`) : null,
-        (Array.isArray(suggestion.evidence) ? suggestion.evidence : []).map((item, index) => h('div', { key: index, style: S.dim }, `· ${item}`)),
-        h('div', null, `改法：${suggestion.action}`),
-        saving === null
-          ? null
-          : h('div', { style: S.saving, title: suggestion.saving?.basis ?? '' }, `预计可省：${saving}${suggestion.saving?.basis ? `（${suggestion.saving.basis}）` : ''}`),
-        suggestion.needsVerification ? h('div', { style: S.dim }, `仍需验证：${suggestion.needsVerification}`) : null,
-      );
-    }
-
-    /**
-     * The advice, grouped P0 → P2. Collapsing keeps the per-priority counts in
-     * the toggle, so a closed block still says something.
-     */
-    function AdviceBlock({ groups, open, onToggle, text, cloudNote }) {
-      const counts = groups
-        .filter((group) => group.priority != null || group.axis != null)
-        .map((group) => `${group.priority ?? group.label} ${count(group.items.length)}`)
-        .join(' · ');
-      return h(
-        'div',
-        { style: S.section },
-        h(
-          'button',
-          { type: 'button', className: 'rs-advice-toggle', style: S.sectionToggle, 'aria-expanded': open, onClick: onToggle },
-          `${open ? '▾' : '▸'} 优化建议${counts === '' ? '' : `（${counts}）`}`,
+          {
+            className: 'rs-advice-row',
+            role: 'button',
+            tabIndex: 0,
+            'aria-expanded': open,
+            onClick: onToggle,
+            onKeyDown: (event) => {
+              if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault();
+                onToggle();
+              }
+            },
+          },
+          h('span', { style: S.caret }, open ? '▾' : '▸'),
+          suggestion.priority === undefined ? null : h('span', { className: 'rs-chip', style: S.priorityChip[suggestion.priority] ?? S.priorityChip.P2 }, suggestion.priority),
+          suggestion.category ? h('span', { className: 'rs-chip', style: S.categoryChip }, suggestion.category) : null,
+          h('span', { className: 'rs-advice-title' }, suggestion.title),
+          chip === null ? null : h('span', { className: 'rs-chip', style: S.savingChip, title: suggestion.saving?.basis ?? '' }, chip),
         ),
         open
-          ? groups.map((group, groupIndex) =>
+          ? h(
+              'div',
+              { style: S.adviceDetail },
+              suggestion.where ? row('位置', suggestion.where) : null,
+              evidence.length === 0
+                ? null
+                : row(
+                    '依据',
+                    h('span', { style: S.evidenceList }, evidence.map((item, index) => h('span', { key: index }, `· ${item}`))),
+                  ),
+              row('改法', suggestion.action),
+              suggestion.draft ? row('草稿', h('pre', { className: 'rs-draft' }, suggestion.draft)) : null,
+              suggestion.needsVerification ? row('待确认', suggestion.needsVerification) : null,
+              suggestion.saving?.basis ? row('估算', h('span', { style: S.dim }, suggestion.saving.basis)) : null,
               h(
                 'div',
-                { key: group.priority ?? group.axis ?? `group-${groupIndex}`, style: S.adviceGroup },
-                group.label === '' ? null : h('div', { style: S.groupTitle }, group.label),
-                group.items.map((suggestion, index) => h(Suggestion, { key: suggestion.id ?? index, suggestion, text })),
+                { style: S.detailActions },
+                h(
+                  'button',
+                  { type: 'button', className: 'rs-btn rs-btn-quiet', onClick: onCopy, title: '复制成一段可以直接发给 Agent 的修改指令' },
+                  copied === 'ok' ? '已复制' : copied === 'failed' ? '复制失败' : '复制为修改指令',
+                ),
               ),
             )
           : null,
-        // 云端分析的一行说明：不放折叠块，看完建议顺手就能看到花了多少、发出去了什么。
-        typeof cloudNote === 'string' && cloudNote.length > 0
-          ? h('div', { className: 'rs-cloud-note', style: S.cloudNote }, cloudNote)
-          : null,
       );
     }
 
-    /** Per-skill execution summary, with the rule points scoped to that skill. */
-    function SkillRuns({ runs, text }) {
-      if (!Array.isArray(runs) || runs.length === 0) return null;
+    /** The advice section: generate button, source line, P0 → P2 groups, local hints. */
+    function AdviceSection({ report, busy, error, onGenerate, expanded, onToggleItem, hintsOpen, onToggleHints, onCopy, copiedId, refs }) {
+      const hasReport = report !== null && report !== undefined;
+      const groups = hasReport && Array.isArray(report.suggestionsByPriority) ? report.suggestionsByPriority : [];
+      const hints = hasReport && Array.isArray(report.localHints) ? report.localHints.filter((item) => item.priority !== undefined) : [];
+      const itemCount = groups.reduce((total, group) => total + group.items.length, 0);
+      const counts = adviceCounts(report);
+      const item = (prefix, suggestion, index) => {
+        const id = `${prefix}${suggestion.id ?? index}`;
+        return h(Suggestion, {
+          key: id,
+          suggestion,
+          open: expanded.has(id),
+          onToggle: () => onToggleItem(id),
+          onCopy: () => onCopy(id, suggestion),
+          copied: copiedId === id ? 'ok' : copiedId === `failed:${id}` ? 'failed' : null,
+        });
+      };
       return h(
-        'div',
-        { style: S.skillRuns },
-        h('div', { style: S.groupTitle }, text('skill_runs', '技能执行小结')),
-        runs.map((run, index) =>
-          h(
-            'div',
-            { key: index, style: S.suggestion },
+        Section,
+        {
+          id: 'advice',
+          title: '优化建议',
+          sub: counts === '' ? null : counts,
+          refs,
+          extra: h(
+            'button',
+            { type: 'button', className: 'rs-btn', disabled: busy, onClick: onGenerate },
+            busy ? '分析中…' : hasReport ? '重新生成' : '生成优化建议',
+          ),
+        },
+        busy ? h('div', { style: S.dim }, '正在把这次执行的逐步日志交给模型分析，通常需要 1–2 分钟…') : null,
+        error !== null ? h('div', { style: S.error }, error) : null,
+        !hasReport && !busy
+          ? h('div', { style: S.dim }, '任务做完后点「生成优化建议」：把这次执行的逐步日志交给当前模型，找出能用脚本代替、能合并、能改批量、重复或多余的步骤。')
+          : null,
+        hasReport ? h('div', { style: S.sourceNote }, sourceNoteText(report)) : null,
+        hasReport && itemCount === 0 ? h('div', { style: S.dim }, '模型认为这次执行没有值得改的地方。') : null,
+        groups
+          .filter((group) => group.items.length > 0)
+          .map((group, groupIndex) =>
             h(
               'div',
-              { style: S.strong },
-              `${run.name}（${text('tools', '工具')} ${run.calls} 次 · ${run.files} 个文件 · ${duration(run.ms ?? 0)}${run.failures > 0 ? ` · ${text('failed', '失败')} ${run.failures}` : ''}）`,
-            ),
-            (Array.isArray(run.points) ? run.points : []).map((point, pointIndex) =>
-              h('div', { key: pointIndex, style: S.dim }, `· ${point.priority ? `[${point.priority}] ` : ''}${point.title} → ${point.action}`),
+              { key: group.priority ?? `group-${groupIndex}`, style: S.adviceGroup },
+              group.label === '' ? null : h('div', { style: S.groupTitle }, group.label),
+              group.items.map((suggestion, index) => item('', suggestion, index)),
             ),
           ),
-        ),
+        hints.length === 0
+          ? null
+          : h(
+              'div',
+              { style: S.adviceGroup },
+              h(
+                'button',
+                { type: 'button', style: S.sectionToggle, 'aria-expanded': hintsOpen, onClick: onToggleHints },
+                `${hintsOpen ? '▾' : '▸'} 本地规则线索（${hints.length} 条，已作为线索交给模型）`,
+              ),
+              hintsOpen ? hints.map((suggestion, index) => item('hint-', suggestion, index)) : null,
+            ),
       );
     }
 
@@ -1627,67 +1797,63 @@ button.rs-pill:hover,button.rs-pill[aria-expanded=true]{background:var(--dsw-ali
       );
     }
 
-    /** The process log: turns newest first, each with its time equation. */
-    function ProcessLog({ log, open, onToggle }) {
+    /** The process log: turns newest first, each with its time equation. Open by default. */
+    function ProcessLog({ log, open, onToggle, refs }) {
       const turns = Array.isArray(log?.turns) ? log.turns : [];
       const stepTotal = turns.reduce((total, turn) => total + (turn.stepCount ?? turn.steps.length), 0);
       return h(
-        'div',
-        { style: S.section },
-        h(
-          'button',
-          { type: 'button', className: 'rs-log-toggle', style: S.sectionToggle, 'aria-expanded': open, onClick: onToggle },
-          `${open ? '▾' : '▸'} 过程日志（${turns.length} 轮 · ${stepTotal} 步）`,
-        ),
-        open
-          ? h(
+        Section,
+        {
+          id: 'log',
+          title: '过程日志',
+          sub: `${turns.length} 轮 · ${stepTotal} 步 · 新的在上`,
+          refs,
+          extra: h('button', { type: 'button', className: 'rs-btn rs-btn-quiet', 'aria-expanded': open, onClick: onToggle }, open ? '收起' : '展开'),
+        },
+        !open
+          ? null
+          : h(
               'div',
               { style: S.log },
               turns.length === 0 ? h('div', { style: S.dim }, '还没有记录') : null,
               turns
                 .slice()
                 .reverse()
-                .map((turn) =>
+                .map((turn, index) =>
                   h(
                     'div',
-                    { key: turn.turn, style: S.logTurn },
-                    h(
-                      'div',
-                      { style: S.logTurnHead },
-                      `第 ${turn.turn} 轮${turn.prompt ? `「${turn.prompt}」` : ''}`,
-                    ),
+                    { key: turn.turn, style: index === 0 ? S.logTurnFirst : S.logTurn },
+                    h('div', { style: S.logTurnHead }, `第 ${turn.turn} 轮${turn.prompt ? `「${turn.prompt}」` : ''}`),
                     h(
                       'div',
                       { style: S.logEquation },
                       `本轮 ${equation({ modelMs: turn.modelMs ?? 0, toolMs: turn.toolMs ?? 0, waitMs: turn.waitMs ?? 0, totalMs: (turn.modelMs ?? 0) + (turn.toolMs ?? 0) + (turn.waitMs ?? 0) })}`,
                     ),
                     (turn.hiddenSteps ?? 0) > 0 ? h('div', { style: S.dim }, `前面还有 ${turn.hiddenSteps} 步的明细未显示（合计已计入上面的等式）`) : null,
-                    turn.steps.map((step) => h(LogStep, { key: step.step, step })),
+                    turn.steps
+                      .slice()
+                      .reverse()
+                      .map((step) => h(LogStep, { key: step.step, step })),
                   ),
                 ),
               (log?.dropped ?? 0) > 0 ? h('div', { style: S.dim }, `更早的 ${log.dropped} 步已超出保留上限，未保存`) : null,
-            )
-          : null,
+            ),
       );
     }
 
     /**
-     * The panel body: time equations, counts, advice, skill summary, draft,
-     * caveats and (collapsed) process log.
+     * The panel body: four bordered sections — current status, time and usage,
+     * advice, and the process log.
      */
-    function Detail({ view, task, live, now, text, adviceOpen, onToggleAdvice, logOpen, onToggleLog }) {
+    function Detail(props) {
+      const { view, task, live, now, text, refs } = props;
       if (task === null) {
-        return h('div', { style: S.body }, h('div', { style: S.dim }, text('not_started', '本会话还没有任务（任务从第一条用户消息开始）')));
+        return h(
+          Section,
+          { id: 'status', title: '当前状态', refs },
+          h('div', { style: S.dim }, text('not_started', '本会话还没有任务（任务从第一条用户消息开始）')),
+        );
       }
-      const report = view.report;
-      const hasReport = report !== null && report !== undefined;
-      const groups = !hasReport
-        ? []
-        : Array.isArray(report.suggestionsByPriority)
-          ? report.suggestionsByPriority
-          : Array.isArray(report.suggestionsByAxis)
-            ? report.suggestionsByAxis
-            : [{ axis: null, label: '', items: report.suggestions ?? [] }];
 
       const turns = Array.isArray(view.log?.turns) ? view.log.turns : [];
       const lastTurn = turns[turns.length - 1];
@@ -1704,12 +1870,25 @@ button.rs-pill:hover,button.rs-pill[aria-expanded=true]{background:var(--dsw-ali
       const promptTotal = tokens.input + tokens.cacheRead;
 
       return h(
-        'div',
-        { style: S.body },
-        // ---- time equations ------------------------------------------------
+        React.Fragment,
+        null,
         h(
-          'div',
-          { style: S.equationBox },
+          Section,
+          { id: 'status', title: '当前状态', refs },
+          h(NowBlock, {
+            view,
+            task,
+            live,
+            stream: props.stream,
+            now,
+            segments: props.segments,
+            sinceActivity: props.sinceActivity,
+            active: props.active,
+          }),
+        ),
+        h(
+          Section,
+          { id: 'time', title: '耗时与用量', sub: `${count(task.turns)} 轮 · ${count(task.steps)} 步`, refs },
           turnParts === null
             ? null
             : h(
@@ -1718,39 +1897,39 @@ button.rs-pill:hover,button.rs-pill[aria-expanded=true]{background:var(--dsw-ali
                 h('div', { style: S.equationMain }, `本轮（第 ${lastTurn.turn} 轮）${equation(turnParts)}`),
                 h(EquationBar, { parts: turnParts }),
               ),
-          h('div', { style: S.equationSub }, `本任务 ${equation(taskParts)}（${count(task.turns)} 轮 · ${count(task.steps)} 步）`),
+          h('div', { style: S.equationSub }, `本任务 ${equation(taskParts)}`),
+          h(
+            'div',
+            { style: S.cards },
+            h(Card, { label: '模型请求', value: count(task.model.attempts), note: task.model.failedAttempts > 0 ? `失败 ${task.model.failedAttempts}` : null }),
+            h(Card, {
+              label: '工具调用',
+              value: count(task.tools.calls),
+              note: [task.tools.failed > 0 ? `失败 ${task.tools.failed}` : null, task.tools.cancelled > 0 ? `取消 ${task.tools.cancelled}` : null].filter(Boolean).join(' ') || null,
+            }),
+            h(Card, { label: '重试', value: count(task.retries.count), note: task.retries.count > 0 ? `退避 ${duration(task.retries.delayMs)}` : null }),
+            h(Card, {
+              label: 'Token 输入/输出',
+              value: tokens.reported === 0 ? '未知' : `${ktok(promptTotal)} / ${ktok(tokens.output)}`,
+              note: tokens.missing > 0 ? `${tokens.missing} 次未知` : null,
+            }),
+            h(Card, { label: '缓存命中', value: tokens.cacheSeen && promptTotal > 0 ? `${Math.round((tokens.cacheRead / promptTotal) * 100)}%` : '—', note: null }),
+          ),
         ),
-        // ---- counts --------------------------------------------------------
-        h(
-          'div',
-          { style: S.cards },
-          h(Card, { label: '模型请求', value: count(task.model.attempts), note: task.model.failedAttempts > 0 ? `失败 ${task.model.failedAttempts}` : null }),
-          h(Card, {
-            label: '工具调用',
-            value: count(task.tools.calls),
-            note: [task.tools.failed > 0 ? `失败 ${task.tools.failed}` : null, task.tools.cancelled > 0 ? `取消 ${task.tools.cancelled}` : null].filter(Boolean).join(' ') || null,
-          }),
-          h(Card, { label: '重试', value: count(task.retries.count), note: task.retries.count > 0 ? `退避 ${duration(task.retries.delayMs)}` : null }),
-          h(Card, {
-            label: 'Token 输入/输出',
-            value: tokens.reported === 0 ? '未知' : `${ktok(promptTotal)} / ${ktok(tokens.output)}`,
-            note: tokens.missing > 0 ? `${tokens.missing} 次未知` : null,
-          }),
-          h(Card, { label: '缓存命中', value: tokens.cacheSeen && promptTotal > 0 ? `${Math.round((tokens.cacheRead / promptTotal) * 100)}%` : '—', note: null }),
-        ),
-        // ---- advice --------------------------------------------------------
-        // 还没有报告时这里什么都不显示：生成入口（「生成优化建议」按钮）就在同一个
-        // 浮层的标题行上，再写一句「点它会得到什么」只是把按钮解释一遍，而且这句
-        // 会在整个任务执行期间常驻。怎么用属于 README 的事，不占浮层正文。
-        hasReport ? h(AdviceBlock, { groups, open: adviceOpen !== false, onToggle: onToggleAdvice, text, cloudNote: cloudNoteText(report.assist) }) : null,
-        hasReport ? h(SkillRuns, { runs: report.skillRuns, text }) : null,
-        // 「口径与不确定项」这块已从浮层删除（2026-10-26）：可审计的细节留在
-        // `/runstat done` 的文本回执里，浮层只保留建议区底部那行云端分析说明。
-        // ---- process log (collapsed by default) ------------------------------
-        h(ProcessLog, { log: view.log, open: logOpen, onToggle: onToggleLog }),
-        // 「本会话已完成」这份历史列表已从浮层删除（2026-10-26）：它回答的是
-        // 「这个会话里过去做过哪些任务」，与当前这次任务无关；用户的判断是
-        // 浮层不该出现这类跨任务的内容。历史数据本身仍由 fold 维护。
+        h(AdviceSection, {
+          report: props.report,
+          busy: props.busy,
+          error: props.error,
+          onGenerate: props.onGenerate,
+          expanded: props.expanded,
+          onToggleItem: props.onToggleItem,
+          hintsOpen: props.hintsOpen,
+          onToggleHints: props.onToggleHints,
+          onCopy: props.onCopy,
+          copiedId: props.copiedId,
+          refs,
+        }),
+        h(ProcessLog, { log: view.log, open: props.logOpen, onToggle: props.onToggleLog, refs }),
       );
     }
 

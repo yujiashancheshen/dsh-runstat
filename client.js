@@ -739,7 +739,7 @@ button.rs-pill:hover,button.rs-pill[aria-expanded=true]{background:var(--dsw-ali
       detailLabel: { flex: '0 0 3em', color: 'var(--dsw-alias-label-tertiary)' },
       detailValue: { flex: '1 1 auto', minWidth: 0, overflowWrap: 'anywhere', color: 'var(--dsw-alias-label-secondary)' },
       evidenceList: { display: 'flex', flexDirection: 'column', gap: '1px' },
-      detailActions: { display: 'flex', gap: '8px', marginTop: '2px' },
+      headActions: { display: 'flex', gap: '6px', flex: 'none' },
       logTurnHead: { color: 'var(--dsw-alias-label-primary)', fontWeight: 600 },
       logEquation: { color: 'var(--dsw-alias-label-primary)', fontVariantNumeric: 'tabular-nums' },
       logStep: { display: 'flex', flexDirection: 'column', gap: '1px', paddingLeft: '8px', borderLeft: '2px solid var(--dsw-alias-border-l2)' },
@@ -1299,23 +1299,36 @@ button.rs-pill:hover,button.rs-pill[aria-expanded=true]{background:var(--dsw-ali
     }
 
     /**
-     * 「复制为修改指令」的正文：一段可以直接发给 Agent 的话。
+     * 「复制全部」的正文：一份 Markdown，可以直接发给 Agent 去改技能，
+     * 也可以贴进文档里看。
      *
-     * @param {object} suggestion - the suggestion.
-     * @returns {string} the instruction.
+     * 只收建议区正在展示的条目（模型分析成功时就是模型条目），按 P0 → P2。
+     *
+     * @param {object} report - the view's report.
+     * @returns {string} the Markdown.
      */
-    function instructionText(suggestion) {
+    function allInstructionsText(report) {
+      const groups = Array.isArray(report?.suggestionsByPriority) ? report.suggestionsByPriority : [];
+      const items = groups.flatMap((group) => group.items).filter((item) => item.priority !== undefined);
+      const skill = Array.isArray(report?.skillRuns) ? report.skillRuns[0]?.name : null;
       const lines = [
-        '请按下面这条优化建议修改对应的技能或流程（先确认位置，再动手）：',
-        `【${[suggestion.priority, suggestion.category].filter(Boolean).join(' · ')}】${suggestion.title}`,
+        `# ${skill ? `技能「${skill}」的` : ''}优化建议（${items.length} 条）`,
+        '',
+        '请按下面的建议逐条修改对应的技能或流程。每条先确认位置和「需要先确认」的事项，再动手；不适用的条目说明原因后跳过。',
       ];
-      if (suggestion.where) lines.push(`位置：${suggestion.where}`);
-      const evidence = Array.isArray(suggestion.evidence) ? suggestion.evidence : [];
-      if (evidence.length > 0) lines.push('依据：', ...evidence.map((item) => `- ${item}`));
-      lines.push(`改法：${suggestion.action}`);
-      if (suggestion.draft) lines.push('改动草稿：', suggestion.draft);
-      if (suggestion.needsVerification) lines.push(`需要先确认：${suggestion.needsVerification}`);
-      return lines.join('\n');
+      items.forEach((item, index) => {
+        lines.push('', `## ${index + 1}. [${[item.priority, item.category].filter(Boolean).join(' · ')}] ${item.title}`, '');
+        if (item.where) lines.push(`- **位置**：${item.where}`);
+        const evidence = Array.isArray(item.evidence) ? item.evidence : [];
+        if (evidence.length === 1) lines.push(`- **依据**：${evidence[0]}`);
+        if (evidence.length > 1) lines.push('- **依据**：', ...evidence.map((line) => `  - ${line}`));
+        lines.push(`- **改法**：${item.action}`);
+        if (item.needsVerification) lines.push(`- **需要先确认**：${item.needsVerification}`);
+        const saving = savingChip(item.saving);
+        if (saving !== null) lines.push(`- **预计可${saving}**${item.saving?.basis ? `（${item.saving.basis}）` : ''}`);
+        if (item.draft) lines.push('', '改动草稿：', '', '```', item.draft, '```');
+      });
+      return `${lines.join('\n')}\n`;
     }
 
     /* ------------------------------------------------------------------ */
@@ -1342,7 +1355,8 @@ button.rs-pill:hover,button.rs-pill[aria-expanded=true]{background:var(--dsw-ali
       const [logOpen, setLogOpen] = React.useState(true);
       const [panelBox, setPanelBox] = React.useState(null);
       const [hintsOpen, setHintsOpen] = React.useState(false);
-      const [copiedId, setCopiedId] = React.useState(null);
+      // 「复制全部」按钮的反馈：null / 'ok' / 'failed'，两秒后复原。
+      const [copyState, setCopyState] = React.useState(null);
       const sectionRefs = React.useRef({});
       const stream = typeof useLiveStream === 'function' ? (useLiveStream((value) => value) ?? STREAM_IDLE) : STREAM_IDLE;
 
@@ -1417,13 +1431,14 @@ button.rs-pill:hover,button.rs-pill[aria-expanded=true]{background:var(--dsw-ali
           else next.add(id);
           return next;
         });
-      const onCopy = async (id, suggestion) => {
+      const onCopyAll = async () => {
         try {
-          await navigator.clipboard.writeText(instructionText(suggestion));
-          setCopiedId(id);
+          await navigator.clipboard.writeText(allInstructionsText(report));
+          setCopyState('ok');
         } catch {
-          setCopiedId(`failed:${id}`);
+          setCopyState('failed');
         }
+        setTimeout(() => setCopyState(null), 2000);
       };
       const jumpTo = (id) => sectionRefs.current[id]?.scrollIntoView?.({ block: 'start', behavior: 'smooth' });
 
@@ -1524,8 +1539,8 @@ button.rs-pill:hover,button.rs-pill[aria-expanded=true]{background:var(--dsw-ali
                     onToggleItem,
                     hintsOpen,
                     onToggleHints: () => setHintsOpen((value) => !value),
-                    onCopy,
-                    copiedId,
+                    onCopyAll,
+                    copyState,
                     logOpen,
                     onToggleLog: () => setLogOpen((value) => !value),
                     refs: sectionRefs,
@@ -1644,7 +1659,7 @@ button.rs-pill:hover,button.rs-pill[aria-expanded=true]{background:var(--dsw-ali
      * One suggestion: a one-line head (priority, category, title, saving) that
      * expands into where / evidence / the change / a draft / what to check.
      */
-    function Suggestion({ suggestion, open, onToggle, onCopy, copied }) {
+    function Suggestion({ suggestion, open, onToggle }) {
       const chip = savingChip(suggestion.saving);
       const evidence = Array.isArray(suggestion.evidence) ? suggestion.evidence : [];
       const row = (caption, value) => h('div', { style: S.detailRow }, h('span', { style: S.detailLabel }, caption), h('span', { style: S.detailValue }, value));
@@ -1687,26 +1702,18 @@ button.rs-pill:hover,button.rs-pill[aria-expanded=true]{background:var(--dsw-ali
               suggestion.draft ? row('草稿', h('pre', { className: 'rs-draft' }, suggestion.draft)) : null,
               suggestion.needsVerification ? row('待确认', suggestion.needsVerification) : null,
               suggestion.saving?.basis ? row('估算', h('span', { style: S.dim }, suggestion.saving.basis)) : null,
-              h(
-                'div',
-                { style: S.detailActions },
-                h(
-                  'button',
-                  { type: 'button', className: 'rs-btn rs-btn-quiet', onClick: onCopy, title: '复制成一段可以直接发给 Agent 的修改指令' },
-                  copied === 'ok' ? '已复制' : copied === 'failed' ? '复制失败' : '复制为修改指令',
-                ),
-              ),
             )
           : null,
       );
     }
 
     /** The advice section: generate button, source line, P0 → P2 groups, local hints. */
-    function AdviceSection({ report, busy, error, onGenerate, expanded, onToggleItem, hintsOpen, onToggleHints, onCopy, copiedId, refs }) {
+    function AdviceSection({ report, busy, error, onGenerate, expanded, onToggleItem, hintsOpen, onToggleHints, onCopyAll, copyState, refs }) {
       const hasReport = report !== null && report !== undefined;
       const groups = hasReport && Array.isArray(report.suggestionsByPriority) ? report.suggestionsByPriority : [];
       const hints = hasReport && Array.isArray(report.localHints) ? report.localHints.filter((item) => item.priority !== undefined) : [];
       const itemCount = groups.reduce((total, group) => total + group.items.length, 0);
+      const copyCount = groups.reduce((total, group) => total + group.items.filter((entry) => entry.priority !== undefined).length, 0);
       const counts = adviceCounts(report);
       const item = (prefix, suggestion, index) => {
         const id = `${prefix}${suggestion.id ?? index}`;
@@ -1715,8 +1722,6 @@ button.rs-pill:hover,button.rs-pill[aria-expanded=true]{background:var(--dsw-ali
           suggestion,
           open: expanded.has(id),
           onToggle: () => onToggleItem(id),
-          onCopy: () => onCopy(id, suggestion),
-          copied: copiedId === id ? 'ok' : copiedId === `failed:${id}` ? 'failed' : null,
         });
       };
       return h(
@@ -1727,9 +1732,20 @@ button.rs-pill:hover,button.rs-pill[aria-expanded=true]{background:var(--dsw-ali
           sub: counts === '' ? null : counts,
           refs,
           extra: h(
-            'button',
-            { type: 'button', className: 'rs-btn', disabled: busy, onClick: onGenerate },
-            busy ? '分析中…' : hasReport ? '重新生成' : '生成优化建议',
+            'div',
+            { style: S.headActions },
+            copyCount === 0 || busy
+              ? null
+              : h(
+                  'button',
+                  { type: 'button', className: 'rs-btn rs-btn-quiet', onClick: onCopyAll, title: '把全部建议复制成一份 Markdown，可直接发给 Agent 去改技能' },
+                  copyState === 'ok' ? '已复制' : copyState === 'failed' ? '复制失败' : `复制全部（${copyCount} 条）`,
+                ),
+            h(
+              'button',
+              { type: 'button', className: 'rs-btn', disabled: busy, onClick: onGenerate },
+              busy ? '分析中…' : hasReport ? '重新生成' : '生成优化建议',
+            ),
           ),
         },
         busy ? h('div', { style: S.dim }, '正在把这次执行的逐步日志交给模型分析，通常需要 1–2 分钟…') : null,
@@ -1925,8 +1941,8 @@ button.rs-pill:hover,button.rs-pill[aria-expanded=true]{background:var(--dsw-ali
           onToggleItem: props.onToggleItem,
           hintsOpen: props.hintsOpen,
           onToggleHints: props.onToggleHints,
-          onCopy: props.onCopy,
-          copiedId: props.copiedId,
+          onCopyAll: props.onCopyAll,
+          copyState: props.copyState,
           refs,
         }),
         h(ProcessLog, { log: view.log, open: props.logOpen, onToggle: props.onToggleLog, refs }),

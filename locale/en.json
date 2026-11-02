@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Run Status & Task Retrospective",
-    "description": "Shows under the composer whether the model is awaiting its first byte, thinking or replying, what each tool call does, and how each turn's time splits; once a task is done, lists P0/P1/P2 changes that save time and tokens."
+    "description": "Shows under the composer whether the model is awaiting its first byte, thinking or replying, what each tool call does, and how each turn's time splits; once a task is done, lists changes grouped by destination (harden into a skill / config / reusable prompt / immediate) that save time and tokens."
   }
 }

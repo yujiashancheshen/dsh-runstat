@@ -69,6 +69,8 @@ const Config = defineConfig({
   history: { type: 'boolean', default: true },
   // 优化建议默认交给当前模型判断；处理敏感任务时可设为 false，只保留本地规则。
   includeModelAssist: { type: 'boolean', default: true },
+  // 普通会话/一次性任务下，「盘点最近几轮」的窗口大小。
+  adviceWindowTurns: { type: 'integer', default: 5, min: 1, max: 10 },
   reportLanguage: { type: 'string', default: 'zh', enum: ['zh', 'en'] },
 });
 
@@ -104,6 +106,7 @@ function resolveConfig(config) {
     trackSubagents: source.trackSubagents !== false,
     history: source.history !== false,
     includeModelAssist: source.includeModelAssist !== false,
+    adviceWindowTurns: integer('adviceWindowTurns', 5, 1, 10),
     reportLanguage: source.reportLanguage === 'en' ? 'en' : 'zh',
     thresholds: {
       slowModelMs: number('slowModelMs', DEFAULT_THRESHOLDS.slowModelMs, 0),
@@ -194,18 +197,19 @@ function turnsOf(task) {
  * @returns {string} the receipt.
  */
 function doneReceipt(report) {
-  const counts = (report.suggestionsByPriority ?? [])
-    .filter((group) => group.priority != null)
-    .map((group) => `${group.priority} ${group.items.length}`)
-    .join(' · ');
+  const clueCount = Array.isArray(report?.localCandidates) ? report.localCandidates.length : 0;
   const assist = report.assist;
-  const source =
-    assist == null
-      ? '本地规则'
-      : assist.ok === true
-        ? `模型分析（${formatDuration(assist.ms ?? 0)}）`
-        : `本地规则（模型分析未完成：${assist.error ?? '原因未知'}）`;
-  return `已生成优化建议：${counts === '' ? '没有需要改的' : counts}，来源：${source}。点开输入框下方的运行状态查看详情。`;
+  if (assist == null) {
+    return `本次只跑了本地规则，未生成优化建议：${formatCount(clueCount)} 条线索已准备在面板里，点开输入框下方的运行状态查看；要成型建议请先开启模型分析（includeModelAssist）。`;
+  }
+  const counts = (report.suggestionsByDestination ?? [])
+    .filter((group) => group.destination != null && group.items.length > 0)
+    .map((group) => `${group.label} ${group.items.length}`)
+    .join(' · ');
+  if (assist.ok !== true) {
+    return `模型分析未完成（${assist.error ?? '原因未知'}），本次没有成型建议；本地规则 ${formatCount(clueCount)} 条线索见面板。可再次执行 /runstat done 重试。`;
+  }
+  return `已生成优化建议：${counts === '' ? '没有需要改的' : counts}（模型分析，${formatDuration(assist.ms ?? 0)}）。点开输入框下方的运行状态查看详情。`;
 }
 
 /**
@@ -214,15 +218,44 @@ function doneReceipt(report) {
  *
  * @param {object} task - the folded task.
  * @param {string} sessionKey - session id or similar.
- * @returns {{ skill: string | null, runKey: string, fps: string[] }} identity.
+ * @returns {{ skill: string | null, skills: string[], runKey: string, fps: string[] }} identity.
  */
 function runIdentity(task, sessionKey) {
   const calls = Array.isArray(task.calls) ? task.calls : [];
-  const skill = detectSkillRuns(calls)[0]?.name ?? null;
+  const skills = [...new Set(detectSkillRuns(calls).map((run) => run.name).filter((name) => typeof name === 'string'))];
   return {
-    skill,
+    skill: skills[0] ?? null,
+    skills,
     runKey: `${sessionKey}:${task.startSeq}`,
     fps: calls.map((call) => call.fp).filter((fp) => typeof fp === 'string'),
+  };
+}
+
+/**
+ * 优化建议的输入范围：skill 任务取整个任务（一次任务跑了多个技能就一起看）；
+ * chat 任务只取最近 `adviceWindowTurns` 轮。
+ *
+ * @param {object} task - the folded task.
+ * @param {object} resolved - resolved plugin config.
+ * @param {object} identity - {@link runIdentity} 的结果。
+ * @returns {{ runKind: 'skill' | 'chat', skillNames: string[], turns: object[], steps: object[], calls: object[] }} the scope.
+ */
+function adviceScope(task, resolved, identity) {
+  const runKind = identity.skills.length > 0 ? 'skill' : 'chat';
+  const allTurns = turnsOf(task);
+  const allSteps = stepsOf(task);
+  const allCalls = Array.isArray(task.calls) ? task.calls : [];
+  if (runKind === 'skill') {
+    return { runKind, skillNames: identity.skills, turns: allTurns, steps: allSteps, calls: allCalls };
+  }
+  const recent = allTurns.slice(-Math.max(1, resolved.adviceWindowTurns));
+  const turnSet = new Set(recent.map((turn) => turn.turn));
+  return {
+    runKind,
+    skillNames: identity.skills,
+    turns: recent,
+    steps: allSteps.filter((step) => turnSet.has(step.turn)),
+    calls: allCalls.filter((call) => turnSet.has(call.turn)),
   };
 }
 
@@ -367,19 +400,22 @@ async function handleRunstatCommand(ctx, invocation, resolved) {
   // 任务的统计，也不会再次触发复盘。
   let assist = null;
   if (resolved.includeModelAssist) {
+    const scope = adviceScope(task, resolved, identity);
     const digest = buildDigest({
       report: baseReport,
-      calls: task.calls ?? [],
-      steps: stepsOf(task),
+      calls: scope.calls,
+      steps: scope.steps,
       todos: task.todos ?? null,
-      turns: turnsOf(task),
-      skillName: identity.skill,
+      turns: scope.turns,
+      runKind: scope.runKind,
+      skillNames: identity.skills,
     });
     assist = await runAnalysis({
       ctx,
       session,
       digest,
-      skillName: identity.skill,
+      runKind: scope.runKind,
+      skillNames: identity.skills,
       signal: invocation.signal,
     });
     // 落盘后立即作废面板的报告缓存：投影会在 `command/done` 之后重建，那时它要
@@ -430,13 +466,15 @@ function renderDigestPreview(state, resolved) {
     language: resolved.reportLanguage,
     thresholds: resolved.thresholds,
   });
+  const scope = adviceScope(task, resolved, identity);
   const digest = buildDigest({
     report,
-    calls: task.calls ?? [],
-    steps: stepsOf(task),
+    calls: scope.calls,
+    steps: scope.steps,
     todos: task.todos ?? null,
-    turns: turnsOf(task),
-    skillName: identity.skill,
+    turns: scope.turns,
+    runKind: scope.runKind,
+    skillNames: identity.skills,
   });
   const path = writeDigestPreview(digest.text);
   const lines = [

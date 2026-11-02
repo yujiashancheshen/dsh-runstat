@@ -1129,17 +1129,18 @@ button.rs-pill:hover,button.rs-pill[aria-expanded=true]{background:var(--dsw-ali
     }
 
     /**
-     * "P0×3 P1×1": the advice counts by priority, for the pill and the nav.
+     * "固化×2 · 配置×1": the advice counts by destination, for the pill and nav.
      *
      * @param {object | null | undefined} report - the view's report.
      * @returns {string} the counts, or '' when there is no advice.
      */
     function adviceCounts(report) {
-      const groups = Array.isArray(report?.suggestionsByPriority) ? report.suggestionsByPriority : [];
+      const groups = Array.isArray(report?.suggestionsByDestination) ? report.suggestionsByDestination : [];
+      const short = { 'persist-to-skill': '固化', 'new-skill': '新技能', config: '配置', 'reusable-prompt': '提示词' };
       return groups
-        .filter((group) => group.priority != null && group.items.length > 0)
-        .map((group) => `${group.priority}×${group.items.length}`)
-        .join(' ');
+        .filter((group) => group.destination != null && group.items.length > 0)
+        .map((group) => `${short[group.destination] ?? '其它'}×${group.items.length}`)
+        .join(' · ');
     }
 
     /**
@@ -1273,8 +1274,8 @@ button.rs-pill:hover,button.rs-pill[aria-expanded=true]{background:var(--dsw-ali
       const assist = report?.assist ?? null;
       const at = assist?.at ?? report?.scope?.confirmedAt ?? null;
       const when = typeof at === 'number' ? `生成于 ${clock(at)}` : null;
-      if (assist == null) return ['本地规则判断（未开启模型分析）', when].filter(Boolean).join(' · ');
-      if (assist.ok === false) return `模型分析未完成，下面是本地规则的判断。原因：${assist.error ?? '未知'}`;
+      if (assist == null) return ['本地规则线索（未开启模型分析）', when].filter(Boolean).join(' · ');
+      if (assist.ok === false) return `模型分析未完成，本地规则线索见下方折叠区。原因：${assist.error ?? '未知'}`;
       const parts = [`由 ${assist.model ?? '当前模型'} 分析`];
       if (typeof assist.ms === 'number' && assist.ms > 0) parts.push(`耗时 ${duration(assist.ms)}`);
       parts.push(assist.usageMissing === true ? '用量未知' : `Token ${count(assist.tokensTotal ?? 0)}（不计入本任务）`);
@@ -1302,32 +1303,39 @@ button.rs-pill:hover,button.rs-pill[aria-expanded=true]{background:var(--dsw-ali
      * 「复制全部」的正文：一份 Markdown，可以直接发给 Agent 去改技能，
      * 也可以贴进文档里看。
      *
-     * 只收建议区正在展示的条目（模型分析成功时就是模型条目），按 P0 → P2。
+     * 只收建议区正在展示的条目（模型分析成功时就是模型条目），按去向分组。
      *
      * @param {object} report - the view's report.
      * @returns {string} the Markdown.
      */
     function allInstructionsText(report) {
-      const groups = Array.isArray(report?.suggestionsByPriority) ? report.suggestionsByPriority : [];
+      const groups = Array.isArray(report?.suggestionsByDestination) ? report.suggestionsByDestination : [];
       const items = groups.flatMap((group) => group.items).filter((item) => item.priority !== undefined);
       const skill = Array.isArray(report?.skillRuns) ? report.skillRuns[0]?.name : null;
       const lines = [
         `# ${skill ? `技能「${skill}」的` : ''}优化建议（${items.length} 条）`,
         '',
-        '请按下面的建议逐条修改对应的技能或流程。每条先确认位置和「需要先确认」的事项，再动手；不适用的条目说明原因后跳过。',
+        '请按下面的建议逐条处理。每条先确认位置和「需要先确认」的事项，再动手；不适用的条目说明原因后跳过。',
       ];
-      items.forEach((item, index) => {
-        lines.push('', `## ${index + 1}. [${[item.priority, item.category].filter(Boolean).join(' · ')}] ${item.title}`, '');
-        if (item.where) lines.push(`- **位置**：${item.where}`);
-        const evidence = Array.isArray(item.evidence) ? item.evidence : [];
-        if (evidence.length === 1) lines.push(`- **依据**：${evidence[0]}`);
-        if (evidence.length > 1) lines.push('- **依据**：', ...evidence.map((line) => `  - ${line}`));
-        lines.push(`- **改法**：${item.action}`);
-        if (item.needsVerification) lines.push(`- **需要先确认**：${item.needsVerification}`);
-        const saving = savingChip(item.saving);
-        if (saving !== null) lines.push(`- **预计可${saving}**${item.saving?.basis ? `（${item.saving.basis}）` : ''}`);
-        if (item.draft) lines.push('', '改动草稿：', '', '```', item.draft, '```');
-      });
+      let index = 0;
+      for (const group of groups) {
+        if (!Array.isArray(group.items) || group.items.length === 0) continue;
+        if (group.label !== '') lines.push('', `## ${group.label}`);
+        for (const item of group.items) {
+          if (item.priority === undefined) continue;
+          index += 1;
+          lines.push('', `### ${index}. [${[item.priority, item.category].filter(Boolean).join(' · ')}] ${item.title}`, '');
+          if (item.where) lines.push(`- **位置**：${item.where}`);
+          const evidence = Array.isArray(item.evidence) ? item.evidence : [];
+          if (evidence.length === 1) lines.push(`- **依据**：${evidence[0]}`);
+          if (evidence.length > 1) lines.push('- **依据**：', ...evidence.map((line) => `  - ${line}`));
+          lines.push(`- **改法**：${item.action}`);
+          if (item.needsVerification) lines.push(`- **需要先确认**：${item.needsVerification}`);
+          const saving = savingChip(item.saving);
+          if (saving !== null) lines.push(`- **预计可${saving}**${item.saving?.basis ? `（${item.saving.basis}）` : ''}`);
+          if (item.draft) lines.push('', '改动草稿：', '', '```', item.draft, '```');
+        }
+      }
       return `${lines.join('\n')}\n`;
     }
 
@@ -1710,7 +1718,7 @@ button.rs-pill:hover,button.rs-pill[aria-expanded=true]{background:var(--dsw-ali
     /** The advice section: generate button, source line, P0 → P2 groups, local hints. */
     function AdviceSection({ report, busy, error, onGenerate, expanded, onToggleItem, hintsOpen, onToggleHints, onCopyAll, copyState, refs }) {
       const hasReport = report !== null && report !== undefined;
-      const groups = hasReport && Array.isArray(report.suggestionsByPriority) ? report.suggestionsByPriority : [];
+      const groups = hasReport && Array.isArray(report.suggestionsByDestination) ? report.suggestionsByDestination : [];
       const hints = hasReport && Array.isArray(report.localHints) ? report.localHints.filter((item) => item.priority !== undefined) : [];
       const itemCount = groups.reduce((total, group) => total + group.items.length, 0);
       const copyCount = groups.reduce((total, group) => total + group.items.filter((entry) => entry.priority !== undefined).length, 0);
@@ -1751,16 +1759,24 @@ button.rs-pill:hover,button.rs-pill[aria-expanded=true]{background:var(--dsw-ali
         busy ? h('div', { style: S.dim }, '正在把这次执行的逐步日志交给模型分析，通常需要 1–2 分钟…') : null,
         error !== null ? h('div', { style: S.error }, error) : null,
         !hasReport && !busy
-          ? h('div', { style: S.dim }, '任务做完后点「生成优化建议」：把这次执行的逐步日志交给当前模型，找出能用脚本代替、能合并、能改批量、重复或多余的步骤。')
+          ? h('div', { style: S.dim }, '任务做完后点「生成优化建议」：把这次执行的逐步日志交给当前模型，找出能固化到技能、能写进配置、能做成提示词的点。')
           : null,
         hasReport ? h('div', { style: S.sourceNote }, sourceNoteText(report)) : null,
-        hasReport && itemCount === 0 ? h('div', { style: S.dim }, '模型认为这次执行没有值得改的地方。') : null,
+        hasReport && itemCount === 0 && report.assist == null
+          ? h('div', { style: S.dim }, `本地规则已跑完，共 ${hints.length} 条线索（见下方折叠区）。点「生成优化建议」把摘要交给模型，给出成型建议。`)
+          : null,
+        hasReport && itemCount === 0 && report.assist != null && report.assist.ok !== true
+          ? h('div', { style: S.dim }, `模型分析未完成：${report.assist.error ?? '原因未知'}。本地规则线索见下方折叠区，可点「重新生成」再试。`)
+          : null,
+        hasReport && itemCount === 0 && report.assist?.ok === true
+          ? h('div', { style: S.dim }, '模型认为这次执行没有值得改的地方。')
+          : null,
         groups
           .filter((group) => group.items.length > 0)
           .map((group, groupIndex) =>
             h(
               'div',
-              { key: group.priority ?? `group-${groupIndex}`, style: S.adviceGroup },
+              { key: group.destination ?? `group-${groupIndex}`, style: S.adviceGroup },
               group.label === '' ? null : h('div', { style: S.groupTitle }, group.label),
               group.items.map((suggestion, index) => item('', suggestion, index)),
             ),
@@ -1773,7 +1789,7 @@ button.rs-pill:hover,button.rs-pill[aria-expanded=true]{background:var(--dsw-ali
               h(
                 'button',
                 { type: 'button', style: S.sectionToggle, 'aria-expanded': hintsOpen, onClick: onToggleHints },
-                `${hintsOpen ? '▾' : '▸'} 本地规则线索（${hints.length} 条，已作为线索交给模型）`,
+                `${hintsOpen ? '▾' : '▸'} 本地规则线索（${hints.length} 条，${report?.assist?.ok === true ? '已作为线索提交给模型判断' : '本地规则发现的线索'}）`,
               ),
               hintsOpen ? hints.map((suggestion, index) => item('hint-', suggestion, index)) : null,
             ),

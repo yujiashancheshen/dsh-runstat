@@ -452,6 +452,8 @@ window.__ModuleLoader__.load({
       if (pillRect === undefined || pillRect === null) return undefined;
       if (box === null) return pillRect;
       return {
+        x: box.left,
+        y: pillRect.top,
         left: box.left,
         right: box.left + box.width,
         top: pillRect.top,
@@ -1381,9 +1383,10 @@ button.rs-pill:hover,button.rs-pill[aria-expanded=true]{background:var(--dsw-ali
         return () => window.removeEventListener('resize', measure);
       }, [open]);
 
-      // A ref-shaped anchor: `useAnchoredPosition` reads `anchorRef.current`.
-      const boxAnchor = React.useMemo(
-        () => ({ current: { getBoundingClientRect: () => panelAnchorRect(anchorRef.current, panelBox) } }),
+      // The custom anchor rect keeps the panel aligned to the composer's input
+      // box; `useAnchoredPosition` still needs the real DOM ref for `ownerDocument`.
+      const anchorRect = React.useCallback(
+        () => panelAnchorRect(anchorRef.current, panelBox),
         [panelBox],
       );
 
@@ -1400,7 +1403,15 @@ button.rs-pill:hover,button.rs-pill[aria-expanded=true]{background:var(--dsw-ali
         return () => clearInterval(id);
       }, [active]);
 
-      const pos = useAnchoredPosition({ open, anchorRef: boxAnchor, panelRef, side: 'top', gap: PANEL_GAP, margin: PANEL_MARGIN });
+      const pos = useAnchoredPosition({
+        open,
+        anchorRef,
+        panelRef,
+        side: 'top',
+        gap: PANEL_GAP,
+        margin: PANEL_MARGIN,
+        getAnchorRect: anchorRect,
+      });
       useDismissOnOutsidePointer(anchorRef, open, setOpen, panelRef);
       React.useEffect(() => {
         if (!open) return undefined;

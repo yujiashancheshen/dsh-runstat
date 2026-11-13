@@ -4,8 +4,10 @@
  * Hand-written bundle: no build step, no npm dependency. The DSH client module
  * loader reads this file as raw bytes and evaluates it in the page, so it must
  * self-register through `window.__ModuleLoader__.load` using the package name as
- * its id. `react`, `react-dom` and `@deepseek-ai/dsh-client-ui-primitives` are
- * required from the shell's platform seed table.
+ * its id. `react` and `react-dom` are required from the shell's platform seed
+ * table. Anchoring and outside-dismiss are implemented locally so the bundle
+ * never depends on DSH's internal client-ui packages: those change without
+ * notice, and a throwing component blanks its slot entry.
  *
  * The entry registers on `conversation.composer.dock` — a `list` / `session`
  * slot with no owner props and no replace risk, sitting directly beneath the
@@ -24,7 +26,6 @@ window.__ModuleLoader__.load({
   factory(require) {
     const React = require('react');
     const { createPortal } = require('react-dom');
-    const { useAnchoredPosition, useDismissOnOutsidePointer } = require('@deepseek-ai/dsh-client-ui-primitives');
     const h = React.createElement;
 
     /** Namespace for the locale dictionaries registered below. */
@@ -477,6 +478,94 @@ window.__ModuleLoader__.load({
     function panelStyle(pos, box) {
       if (pos === null) return MEASURE_STYLE;
       return box === null ? pos : { ...pos, width: `${box.width}px` };
+    }
+
+    /**
+     * Local stand-in for the platform's anchored-position hook.
+     *
+     * DSH's `@deepseek-ai/dsh-client-ui-primitives` is internal and changes
+     * without notice (it was removed in 0.2.2-rc.2); depending on it crashes the
+     * slot entry on upgrade. This keeps only what the panel needs: place the
+     * fixed panel above the anchor, clamped into the viewport by `margin`.
+     *
+     * @param {object} options - `{ open, anchorRef, panelRef, side, gap, margin, getAnchorRect }`.
+     * @returns {{ left: number, top: number } | null} the fixed position, or null while unplaced.
+     */
+    function useAnchoredPosition({ open, anchorRef, panelRef, side = 'top', gap = 0, margin = 0, getAnchorRect }) {
+      const [pos, setPos] = React.useState(null);
+
+      React.useLayoutEffect(() => {
+        if (!open) {
+          setPos(null);
+          return undefined;
+        }
+
+        const measure = () => {
+          const anchor =
+            typeof getAnchorRect === 'function'
+              ? getAnchorRect()
+              : anchorRef.current?.getBoundingClientRect?.();
+          const panel = panelRef.current;
+          if (anchor === undefined || anchor === null || panel === null || panel === undefined) return;
+          const doc = anchorRef.current?.ownerDocument ?? document;
+          const view = doc.defaultView ?? window;
+          const vw = view.innerWidth ?? doc.documentElement.clientWidth;
+          const vh = view.innerHeight ?? doc.documentElement.clientHeight;
+          const panelRect = panel.getBoundingClientRect();
+          const panelWidth = panelRect.width || panel.offsetWidth;
+          const panelHeight = panelRect.height || panel.offsetHeight;
+          const rawTop = side === 'top' ? anchor.top - gap - panelHeight : anchor.bottom + gap;
+          const left = Math.min(Math.max(margin, anchor.left), Math.max(margin, vw - margin - panelWidth));
+          const top = Math.min(Math.max(margin, rawTop), Math.max(margin, vh - margin - panelHeight));
+          setPos((prev) => (prev !== null && prev.left === left && prev.top === top ? prev : { left, top }));
+        };
+
+        measure();
+
+        const view = anchorRef.current?.ownerDocument?.defaultView ?? window;
+        const observers = [];
+        const observe = (element) => {
+          if (element === null || element === undefined || typeof ResizeObserver === 'undefined') return;
+          const observer = new ResizeObserver(measure);
+          observer.observe(element);
+          observers.push(observer);
+        };
+        observe(anchorRef.current);
+        observe(panelRef.current);
+        view.addEventListener('scroll', measure, true);
+        view.addEventListener('resize', measure);
+
+        return () => {
+          view.removeEventListener('scroll', measure, true);
+          view.removeEventListener('resize', measure);
+          for (const observer of observers) observer.disconnect();
+        };
+      }, [open, anchorRef, panelRef, side, gap, margin, getAnchorRect]);
+
+      return pos;
+    }
+
+    /**
+     * Local stand-in for the platform's outside-pointer-dismiss hook.
+     * Closes when a pointerdown lands outside both the trigger and the panel.
+     *
+     * @param {object} anchorRef - trigger element ref.
+     * @param {boolean} open - whether the panel is open.
+     * @param {Function} setOpen - state setter.
+     * @param {object} panelRef - panel element ref.
+     */
+    function useDismissOnOutsidePointer(anchorRef, open, setOpen, panelRef) {
+      React.useEffect(() => {
+        if (!open) return undefined;
+        const onPointerDown = (event) => {
+          if (!(event.target instanceof Node)) return;
+          if (anchorRef.current?.contains(event.target) === true) return;
+          if (panelRef.current?.contains(event.target) === true) return;
+          setOpen(false);
+        };
+        document.addEventListener('pointerdown', onPointerDown);
+        return () => document.removeEventListener('pointerdown', onPointerDown);
+      }, [anchorRef, open, setOpen, panelRef]);
     }
 
     /**

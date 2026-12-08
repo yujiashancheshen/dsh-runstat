@@ -12,3 +12,8 @@ Thumbs.db
 # 本地运行或调试产物
 work/
 *.log
+
+# 提交前安全扫描的本地配置与产物（含敏感种子，禁止提交）
+config.json
+config.suggested.json
+candidates.json

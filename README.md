@@ -26,7 +26,7 @@
 需要 macOS 上的 DeepSeek Harness 0.2.1-rc.2 或兼容版本，以及 Node.js 20 或更新版本。无运行时依赖、无需构建；保持目录结构完整即可。
 
 ```bash
-DSH="/Applications/DeepSeek Harness.app/Contents/Resources/runtime/cli/bin/dsh"
+DSH="$(command -v dsh || echo '<path-to-dsh>')"
 
 "$DSH" plugin --profile desktop add /path/to/dsh-runstat
 ```
